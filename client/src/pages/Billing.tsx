@@ -140,15 +140,16 @@ export default function Billing() {
         {/* Plans */}
         <section className="tc tc-volt border rounded-2xl p-4 mb-4">
           <h2 className="text-sm font-semibold mb-2">What each plan includes</h2>
-          <table className="w-full text-xs">
-            <thead><tr className="text-muted-foreground text-left"><th className="font-medium py-1" /><th className="font-medium py-1">Free</th><th className="font-medium py-1">Premium</th></tr></thead>
+          <table className="w-full text-xs table-fixed">
+            <colgroup><col /><col className="w-[5.5rem]" /><col className="w-[7.5rem]" /></colgroup>
+            <thead><tr className="text-muted-foreground text-left"><th className="font-medium py-1" /><th className="font-medium py-1 pr-3">Free</th><th className="font-medium py-1">Premium</th></tr></thead>
             <tbody className="divide-y divide-border/50">
-              <tr><td className="py-1.5">Scans a day</td><td>{SCAN_LIMITS.free}</td><td>{SCAN_LIMITS.premium}</td></tr>
-              <tr><td className="py-1.5">Meal and symptom log, trigger finder</td><td>Yes</td><td>Yes</td></tr>
-              <tr><td className="py-1.5">Doctor report (PDF)</td><td>{d.paywallEnabled ? "No" : "Yes"}</td><td>Yes</td></tr>
-              <tr><td className="py-1.5">3-day reintroduction tests</td><td>{d.paywallEnabled ? "First one free" : "Yes"}</td><td>Yes</td></tr>
-              <tr><td className="py-1.5">Lab results</td><td>{d.paywallEnabled ? "No" : "Yes"}</td><td>Yes</td></tr>
-              <tr><td className="py-1.5">Price</td><td>$0</td><td>${PRICES.month}/mo or ${PRICES.year}/yr</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Scans a day</td><td className="pr-3">{SCAN_LIMITS.free}</td><td className="pr-3">{SCAN_LIMITS.premium}</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Meal and symptom log, trigger finder</td><td className="pr-3">Yes</td><td className="pr-3">Yes</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Doctor report (PDF)</td><td className="pr-3">{d.paywallEnabled ? "No" : "Yes"}</td><td className="pr-3">Yes</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">3-day reintroduction tests</td><td className="pr-3">{d.paywallEnabled ? "First one free" : "Yes"}</td><td className="pr-3">Yes</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Lab results</td><td className="pr-3">{d.paywallEnabled ? "No" : "Yes"}</td><td className="pr-3">Yes</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Price</td><td className="pr-3">$0</td><td className="pr-3">${PRICES.month}/mo or ${PRICES.year}/yr</td></tr>
             </tbody>
           </table>
         </section>
