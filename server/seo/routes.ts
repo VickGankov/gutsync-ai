@@ -210,7 +210,9 @@ export function registerSeoRoutes(app: Express) {
   // Logged-out visitors get the public landing page. Signed-in users (session cookie) get the app.
   app.get("/", (req: Request, res: Response, next: NextFunction) => {
     if (hasSession(req)) return next();
-    send(res, landingPage());
+    // The same URL serves the landing page or the app depending on the cookie, so it must not be cached
+    // as one or the other: a cached landing page is what a person saw after signing in with Google.
+    res.status(200).type("html").set({ "Cache-Control": "no-cache", Vary: "Cookie" }).send(landingPage());
   });
   app.get("/blog", (_req, res) => send(res, blogIndexPage()));
   app.get("/blog/:slug", (req, res) => {
