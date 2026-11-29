@@ -24,7 +24,7 @@ import CompoundAbout from "@/components/protocol/CompoundAbout";
 import DoseEditor from "@/components/protocol/DoseEditor";
 import ProtocolChanges from "@/components/protocol/ProtocolChanges";
 import VialTracker from "@/components/protocol/VialTracker";
-import DoseReminder from "@/components/protocol/DoseReminder";
+import ReminderBell from "@/components/ReminderBell";
 import { joinBlend, splitBlend } from "@shared/compoundInfo";
 
 const inputCls =
@@ -159,7 +159,7 @@ export default function ProtocolCard() {
           <span className="tc-chip"><Syringe className="w-4 h-4" style={{ color: TONE.protocol.ink }} /></span>
           <h2 className="text-sm font-semibold">Dose log</h2>
           <InfoSheet topic="protocol" />
-          <DoseReminder hasDoses={doses.length > 0} />
+          <ReminderBell kind="dose" hasDoses={doses.length > 0} />
         </div>
         <Button size="sm" variant={open ? "outline" : "default"} className="h-8 rounded-xl gap-1" onClick={() => setOpen(v => !v)}>
           <Plus className="w-3.5 h-3.5" /> {open ? "Close" : "Log dose"}

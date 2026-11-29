@@ -12,7 +12,6 @@ import LabsPanel from "@/components/LabsPanel";
 import Disclosure from "@/components/Disclosure";
 import TodayCardPrefs from "@/components/TodayCardPrefs";
 import DietaryProfile from "@/components/DietaryProfile";
-import RemindersCard from "@/components/RemindersCard";
 import WeightCard from "@/components/body/WeightCard";
 import BodyInsights from "@/components/body/BodyInsights";
 import { TONE } from "@/lib/tones";
@@ -342,7 +341,6 @@ export default function Progress() {
       </Card>
 
       <motion.div variants={item}><DietaryProfile /></motion.div>
-      <motion.div variants={item}><RemindersCard /></motion.div>
       <motion.div variants={item}><TodayCardPrefs /></motion.div>
 
       </>)}

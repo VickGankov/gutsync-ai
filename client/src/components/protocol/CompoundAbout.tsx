@@ -22,7 +22,7 @@ function List({ label, items }: { label: string; items: string[] }) {
   );
 }
 
-function SummaryBlock({ sm }: { sm: Summary }) {
+function SummaryBlock({ sm, reported }: { sm: Summary; reported: string[] }) {
   return (
     <div className="rounded-xl bg-muted/40 p-3 space-y-2">
       <p className="text-sm font-medium">{sm.heading}</p>
@@ -31,6 +31,12 @@ function SummaryBlock({ sm }: { sm: Summary }) {
           <li key={p.label} className="text-xs leading-snug"><span className="font-medium">{p.label}.</span> {p.text}</li>
         ))}
       </ul>
+      {reported.length > 0 && (
+        <div>
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1">People also report</p>
+          {reported.map((r, i) => <p key={i} className="text-xs leading-snug text-muted-foreground">{r}</p>)}
+        </div>
+      )}
       <p className="text-[11px] text-muted-foreground leading-snug">{sm.note}</p>
     </div>
   );
@@ -55,7 +61,7 @@ export default function CompoundAbout({ name }: { name: string }) {
   return (
     <Disclosure title={`About ${isBlend ? "this blend" : name}`} hint={isBlend ? `${parts.length} parts` : undefined} className="mt-2 border-t border-border/50">
       <div className="space-y-3">
-        {known.filter(i => i.summary).map(i => <SummaryBlock key={i.key} sm={i.summary!} />)}
+        {known.filter(i => i.summary).map(i => <SummaryBlock key={i.key} sm={i.summary!} reported={i.benefits} />)}
         <p className="text-[11px] text-muted-foreground leading-snug">
           {known.some(i => i.summary) ? "Everything below is anecdotal reports" : "Anecdotal reports only"}, and several of the most active posters are tied to vendors. Not proven and not medical advice. Talk to your doctor. Logs show timing, not cause.
         </p>
@@ -73,7 +79,7 @@ export default function CompoundAbout({ name }: { name: string }) {
           return (
             <div key={i.key} className="space-y-2">
               {(blend || multi) && <p className="text-sm font-medium">{i.name}</p>}
-              {full && <List label="Benefits" items={i.benefits} />}
+              {full && !i.summary && <List label="Benefits" items={i.benefits} />}
               {full && <List label="Side effects" items={i.sideEffects} />}
               <List label="Independent members report" items={i.members ?? []} />
             </div>

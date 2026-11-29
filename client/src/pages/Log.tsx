@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import SeverityBubble from "@/components/SeverityBubble";
+import ReminderBell from "@/components/ReminderBell";
 import MealTile from "@/components/MealTile";
 import type { FoodItem } from "@/lib/store";
 import { getSymptomEmoji, getSymptomLabel, formatTimeAgo } from "@/lib/store";
@@ -208,7 +209,7 @@ export default function Log() {
       {/* Header */}
       <motion.div variants={item} className="flex items-center justify-between mb-6">
         <div className="min-w-0 pr-3">
-          <h1 className="text-2xl tracking-tight">Log</h1>
+          <h1 className="text-2xl tracking-tight flex items-center gap-2.5">Log <ReminderBell kind="meals" /></h1>
           <p className="text-sm text-muted-foreground mt-1">{tab === "food" ? "What you ate, and how you felt" : "How you felt, and what came before"}</p>
         </div>
         <div className="flex gap-2 shrink-0">

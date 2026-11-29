@@ -18,7 +18,7 @@ const sections: LegalSection[] = [
     "When you import a lab report, the photo or the text of the PDF is sent to our AI provider so values can be read. We do not keep the file itself. Only the results you review and confirm are saved to your account. You can delete any result in the app.",
   ]},
   { title: "Reminders", body: [
-    "If you turn on reminders we store your reminder settings and a push address for each device you allow, and send notifications through your device's push service (such as Google or Apple). Notifications never include what you ate or any health detail. Turn reminders off in Profile at any time.",
+    "If you turn on reminders we store your reminder settings and a push address for each device you allow, and send notifications through your device's push service (such as Google or Apple). Notifications never include what you ate or any health detail. Turn reminders off at any time with the bell on the Log page or the dose card.",
   ]},
   { title: "Payments", body: [
     "Paid plans are processed by Stripe. Stripe collects and holds your card details; we do not store full card numbers and only receive your plan status and a customer reference.",
