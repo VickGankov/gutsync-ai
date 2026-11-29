@@ -3,7 +3,12 @@
 
 import webpush from "web-push";
 import * as db from "./db";
-import { dueCheckin, dueMealReminders, isValidTimeZone } from "../shared/reminders";
+import { dueCheckin, dueMealReminders, isValidTimeZone, localParts } from "../shared/reminders";
+import { intervalsByCompound, compoundKey } from "../shared/dose";
+import { doseExpectedToday, tzOffsetMinutes } from "../shared/doseInsights";
+
+/** Minutes after the chosen time during which a dose-day reminder may still go out (covers a restart or a slow tick). */
+export const DOSE_REMINDER_WINDOW_MIN = 30;
 
 export interface PushPayload { title: string; body: string; url: string; tag: string }
 export type PushSender = (sub: { endpoint: string; p256dh: string; auth: string }, payload: PushPayload, ttlSeconds: number) => Promise<void>;
@@ -42,6 +47,7 @@ export async function sendToUser(userId: number, payload: PushPayload, ttlSecond
 }
 
 const MEAL_COPY: PushPayload = { title: "Time to log your meal?", body: "Tap to add what you ate.", url: "/log?tab=food", tag: "meal-reminder" };
+const DOSE_COPY: PushPayload = { title: "Dose day", body: "Tap to log today's dose when you've taken it.", url: "/progress", tag: "dose-reminder" };
 const CHECKIN_COPY: PushPayload = { title: "How are you feeling?", body: "A quick check-in helps Triggerplate spot patterns.", url: "/log?tab=symptoms", tag: "symptom-checkin" };
 
 /** One pass over everyone who has reminders on. Safe to call repeatedly: each reminder is claimed once in the log. */
@@ -64,6 +70,20 @@ export async function runReminderTick(now = Date.now(), send: PushSender = webPu
         const due = dueCheckin(now, tz, meals, lastSymptom, lastCheckin);
         if (due && (await db.claimNotification(p.userId, due.key, "checkin"))) {
           sent += await sendToUser(p.userId, CHECKIN_COPY, 60 * 60, send);
+        }
+      }
+      if (p.doseReminders) {
+        const local = localParts(now, tz);
+        const at = Number(p.doseReminderTime.slice(0, 2)) * 60 + Number(p.doseReminderTime.slice(3, 5));
+        if (local.minutes >= at && local.minutes < at + DOSE_REMINDER_WINDOW_MIN) {
+          const [doses, schedules] = await Promise.all([db.getDosesByUser(p.userId, 200), db.getDoseSchedules(p.userId)]);
+          const off = tzOffsetMinutes(now, local);
+          const ivs = intervalsByCompound(doses, schedules.map(r => ({ ...r, compound: r.compoundKey })));
+          const due = Array.from(ivs.entries()).some(([k, iv]) => doseExpectedToday(iv.schedule, doses.filter(d => compoundKey(d.compound) === k), now, off));
+          // One generic nudge a day, however many compounds are due. The message never names a compound.
+          if (due && (await db.claimNotification(p.userId, `dose:${local.date}`, "dose"))) {
+            sent += await sendToUser(p.userId, DOSE_COPY, 3 * 3600, send);
+          }
         }
       }
     } catch (e) {

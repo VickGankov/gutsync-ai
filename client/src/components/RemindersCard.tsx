@@ -31,6 +31,8 @@ export default function RemindersCard() {
 
   const [meal, setMeal] = useState(false);
   const [check, setCheck] = useState(false);
+  const [dose, setDose] = useState(false);
+  const [doseTime, setDoseTime] = useState("09:00");
   const [times, setTimes] = useState<string[]>(DEFAULT_MEAL_TIMES);
   const [thisDevice, setThisDevice] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,9 +41,9 @@ export default function RemindersCard() {
   useEffect(() => {
     const p = q.data?.prefs;
     if (!p) return;
-    setMeal(p.mealReminders); setCheck(p.symptomCheckins); setTimes(p.mealTimes);
+    setMeal(p.mealReminders); setCheck(p.symptomCheckins); setTimes(p.mealTimes); setDose(p.doseReminders); setDoseTime(p.doseReminderTime);
     // Keep the time zone current if you travel.
-    if ((p.mealReminders || p.symptomCheckins) && p.timeZone !== tz) {
+    if ((p.mealReminders || p.symptomCheckins || p.doseReminders) && p.timeZone !== tz) {
       save.mutate({ ...p, timeZone: tz });
     }
   }, [q.data?.prefs]);
@@ -79,9 +81,9 @@ export default function RemindersCard() {
     }
   };
 
-  const persist = async (next: { meal: boolean; check: boolean; times: string[] }) => {
+  const persist = async (next: { meal: boolean; check: boolean; times: string[]; dose?: boolean; doseTime?: string }) => {
     try {
-      await save.mutateAsync({ mealReminders: next.meal, symptomCheckins: next.check, mealTimes: next.times, timeZone: tz });
+      await save.mutateAsync({ mealReminders: next.meal, symptomCheckins: next.check, mealTimes: next.times, doseReminders: next.dose ?? dose, doseReminderTime: next.doseTime ?? doseTime, timeZone: tz });
       return true;
     } catch (e: any) {
       toast.error(e?.message || "Couldn't save");
@@ -89,13 +91,13 @@ export default function RemindersCard() {
     }
   };
 
-  const toggle = async (which: "meal" | "check", on: boolean) => {
+  const toggle = async (which: "meal" | "check" | "dose", on: boolean) => {
     if (busy) return;
     setBusy(true);
     try {
       if (on && !thisDevice && !(await ensureDevice())) return;
-      const next = { meal: which === "meal" ? on : meal, check: which === "check" ? on : check, times };
-      if (await persist(next)) { setMeal(next.meal); setCheck(next.check); }
+      const next = { meal: which === "meal" ? on : meal, check: which === "check" ? on : check, times, dose: which === "dose" ? on : dose };
+      if (await persist(next)) { setMeal(next.meal); setCheck(next.check); setDose(next.dose); }
     } finally { setBusy(false); }
   };
 
@@ -104,6 +106,11 @@ export default function RemindersCard() {
     const clean = normalizeTimes(nextRaw);
     if (clean.length === 0 || clean.length !== nextRaw.length) return; // wait until the list is valid and unique
     if (meal) await persist({ meal, check, times: clean });
+  };
+
+  const changeDoseTime = async (t: string) => {
+    setDoseTime(t);
+    if (dose && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) await persist({ meal, check, times: q.data?.prefs.mealTimes ?? DEFAULT_MEAL_TIMES, doseTime: t });
   };
 
   const sendTest = () => test.mutate(undefined, {
@@ -166,15 +173,30 @@ export default function RemindersCard() {
           </div>
           <Switch checked={check} disabled={disabled} onCheckedChange={v => toggle("check", v)} aria-label="Symptom check-ins" />
         </div>
+
+        <div>
+          <div className="flex items-center justify-between">
+            <div className="pr-3">
+              <p className="text-sm text-foreground">Dose-day reminder</p>
+              <p className="text-xs text-muted-foreground">One nudge on days a dose is due by your schedule, skipped if already logged</p>
+            </div>
+            <Switch checked={dose} disabled={disabled} onCheckedChange={v => toggle("dose", v)} aria-label="Dose-day reminder" />
+          </div>
+          {dose && (
+            <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
+              At <input type="time" className={timeInput} value={doseTime} aria-label="Dose reminder time" onChange={e => changeDoseTime(e.target.value)} />
+            </div>
+          )}
+        </div>
       </div>
 
-      {(meal || check) && thisDevice && !note && (
+      {(meal || check || dose) && thisDevice && !note && (
         <button type="button" onClick={sendTest} disabled={test.isPending} className="mt-3 text-xs font-semibold text-primary disabled:opacity-60 underline decoration-primary/30 underline-offset-4">
           {test.isPending ? "Sending..." : "Send a test notification"}
         </button>
       )}
-      {(meal || check) && thisDevice && (
-        <p className="text-[11px] text-muted-foreground mt-2">Times follow your phone's time zone ({tz}). Notifications never include what you ate.</p>
+      {(meal || check || dose) && thisDevice && (
+        <p className="text-[11px] text-muted-foreground mt-2">Times follow your phone's time zone ({tz}). Notifications never include what you ate or took.</p>
       )}
     </div>
   );

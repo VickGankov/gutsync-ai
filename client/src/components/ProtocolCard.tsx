@@ -22,6 +22,8 @@ import ProtocolPrivacy from "@/components/protocol/ProtocolPrivacy";
 import Disclosure from "@/components/Disclosure";
 import CompoundAbout from "@/components/protocol/CompoundAbout";
 import DoseEditor from "@/components/protocol/DoseEditor";
+import ProtocolChanges from "@/components/protocol/ProtocolChanges";
+import VialTracker from "@/components/protocol/VialTracker";
 import { joinBlend, splitBlend } from "@shared/compoundInfo";
 
 const inputCls =
@@ -41,9 +43,11 @@ const chip = (on: boolean) =>
 export default function ProtocolCard() {
   const utils = trpc.useUtils();
   const doseQuery = trpc.dose.list.useQuery();
-  const symptomsQuery = trpc.symptoms.list.useQuery({ limit: 50 });
+  const symptomsQuery = trpc.symptoms.list.useQuery({ limit: 1000 });
   const doses = doseQuery.data?.doses ?? [];
   const schedules = doseQuery.data?.schedules ?? [];
+  const history = doseQuery.data?.history ?? [];
+  const vials = doseQuery.data?.vials ?? [];
   const symptoms = symptomsQuery.data ?? [];
 
   const latest = doses[0];
@@ -318,6 +322,12 @@ export default function ProtocolCard() {
         </div>
       )}
 
+      {latest && (
+        <Disclosure title="Vials" hint={vials.filter(v => !v.finishedAt).length ? `${vials.filter(v => !v.finishedAt).length} in use` : undefined} className="border-t border-border/50">
+          <VialTracker vials={vials} doses={doses} defaultCompound={latest.compound} />
+        </Disclosure>
+      )}
+
       <ReconCalculator />
 
       {/* Side effects */}
@@ -357,7 +367,8 @@ export default function ProtocolCard() {
           ) : (
             <p className="text-xs text-muted-foreground">Log a few symptoms after your doses and the pattern shows up here.</p>
           )}
-          <Link href="/log?tab=symptoms" className="mt-2 inline-block text-xs text-primary font-medium">Log how you feel →</Link>
+          <ProtocolChanges focusKey={focus.key} focusName={focus.name} doses={focusDoses} symptoms={symptoms} history={history} spaced={isSpaced(focus.interval)} />
+          <Link href="/log?tab=symptoms" className="mt-3 inline-block text-xs text-primary font-medium">Log how you feel →</Link>
         </Disclosure>
       )}
 

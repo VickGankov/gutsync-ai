@@ -83,3 +83,19 @@ describe("report query and rate limit", () => {
     expect(allowReport(u, NOW + 61_000)).toBe(true);
   });
 });
+
+describe("protocol changes in the report", () => {
+  it("lists dose-size and schedule changes inside the period and the schedule the patient set", () => {
+    const D = 86_400_000;
+    const m = buildReport(fixtureInput({
+      doses: [
+        { compound: "Retatrutide", doseMcg: 1000, site: null, loggedAt: NOW - 20 * D },
+        { compound: "Retatrutide", doseMcg: 2000, site: null, loggedAt: NOW - 10 * D },
+      ],
+      doseSchedules: [{ compoundKey: "retatrutide", intervalDays: 3, kind: "weekdays", weekdays: "1,4" }],
+      scheduleHistory: [{ compoundKey: "retatrutide", label: "Retatrutide", description: "Mon, Thu", effectiveAt: NOW - 5 * D }],
+    }));
+    expect(m.protocol!.changes.map(c => c.text)).toEqual(["1 mg to 2 mg", "Schedule: Mon, Thu"]);
+    expect(m.protocol!.compounds[0].schedule).toBe("Mon, Thu");
+  });
+});

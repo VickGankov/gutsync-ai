@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import { ENV } from "../_core/env";
 import { sdk } from "../_core/sdk";
 import {
-  getDosesByUser, getEntitlement, getFitnessDataInRange, getLabResults, getMealsInRange, getReintroChallenges,
+  getDosesByUser, getDoseSchedules, getScheduleHistory, getEntitlement, getFitnessDataInRange, getLabResults, getMealsInRange, getReintroChallenges,
   getSupplementHistory, getSupplements, getSymptomsByUser, getUserById, getWaistLogs,
 } from "../db";
 import { hasFeature } from "../../shared/plans";
@@ -22,12 +22,14 @@ export async function loadReportInput(userId: number, days: number, tzOffsetMinu
   const includeLabs = hasFeature(ent.plan, "labs", ENV.paywallEnabled);
   const includeProtocol = hasFeature(ent.plan, "protocol", ENV.paywallEnabled);
 
-  const [meals, symptoms, fitness, waists, doses, supplements, suppHist, labs, challenges, found] = await Promise.all([
+  const [meals, symptoms, fitness, waists, doses, doseSchedules, scheduleHistory, supplements, suppHist, labs, challenges, found] = await Promise.all([
     getMealsInRange(userId, from, now),
     getSymptomsByUser(userId, 1500),
     getFitnessDataInRange(userId, from, now),
     getWaistLogs(userId, from),
     includeProtocol ? getDosesByUser(userId, 500) : Promise.resolve([]),
+    includeProtocol ? getDoseSchedules(userId) : Promise.resolve([]),
+    includeProtocol ? getScheduleHistory(userId) : Promise.resolve([]),
     includeProtocol ? getSupplements(userId) : Promise.resolve([]),
     includeProtocol ? getSupplementHistory(userId, key(from), key(now)) : Promise.resolve({ names: new Map<number, string>(), logs: [] as Array<{ supplementId: number; dateKey: string }> }),
     includeLabs ? getLabResults(userId) : Promise.resolve([]),
@@ -43,6 +45,7 @@ export async function loadReportInput(userId: number, days: number, tzOffsetMinu
     symptoms: symptoms.map(s => ({ type: s.type, severity: s.severity, loggedAt: s.loggedAt, notes: s.notes })),
     weights: fitness.weights, waists, intake: fitness.intake, lifts: fitness.lifts,
     doses: doses.map(d => ({ compound: d.compound, doseMcg: d.doseMcg, site: d.site, loggedAt: d.loggedAt })),
+    doseSchedules, scheduleHistory,
     supplements: supplements.map(s => ({ id: s.id, name: s.name, dose: s.dose })),
     supplementLogs: suppHist.logs,
     labs: labs.map(l => ({ marker: l.marker, value: l.value, unit: l.unit, refLow: l.refLow, refHigh: l.refHigh, drawnOn: l.drawnOn })),

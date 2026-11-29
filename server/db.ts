@@ -13,7 +13,7 @@ import {
   reintroChallenges,
   foodCache, productCache,
   triggerExplanations, type TriggerExplanation,
-  doseLogs, doseSchedules,
+  doseLogs, doseSchedules, doseScheduleHistory, doseVials,
   fitnessProfile, weightLogs, intakeLogs, liftLogs,
   waistLogs, supplements, supplementLogs, labResults,
   pushSubscriptions, notificationPrefs, notificationLog,
@@ -616,12 +616,55 @@ export async function setDoseSchedule(userId: number, compoundKey: string, s: Do
   await db.insert(doseSchedules).values({ userId, compoundKey, ...v }).onDuplicateKeyUpdate({ set: v });
 }
 
+export async function addScheduleHistory(userId: number, row: { compoundKey: string; label: string; description: string; effectiveAt: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(doseScheduleHistory).values({ userId, ...row });
+}
+
+export async function getScheduleHistory(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(doseScheduleHistory).where(eq(doseScheduleHistory.userId, userId)).orderBy(desc(doseScheduleHistory.effectiveAt)).limit(100);
+}
+
+export async function getVials(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(doseVials).where(eq(doseVials.userId, userId)).orderBy(desc(doseVials.mixedAt)).limit(50);
+}
+
+export async function addVial(userId: number, v: { compound: string; totalMcg: number; mixedAt: number; beyondUseDays: number; label: string | null }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const r = await db.insert(doseVials).values({ userId, ...v });
+  return r[0].insertId;
+}
+
+/** Marks a vial finished (or reopens it). Returns false when it is not the user's. */
+export async function setVialFinished(userId: number, id: number, finishedAt: number | null): Promise<boolean> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [row] = await db.select({ id: doseVials.id }).from(doseVials).where(and(eq(doseVials.id, id), eq(doseVials.userId, userId))).limit(1);
+  if (!row) return false;
+  await db.update(doseVials).set({ finishedAt }).where(and(eq(doseVials.id, id), eq(doseVials.userId, userId)));
+  return true;
+}
+
+export async function deleteVial(userId: number, id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(doseVials).where(and(eq(doseVials.id, id), eq(doseVials.userId, userId)));
+}
+
 /** Removes every dose and dose schedule for the user (the "delete my protocol data" button). */
 export async function deleteAllDoseData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.delete(doseLogs).where(eq(doseLogs.userId, userId));
   await db.delete(doseSchedules).where(eq(doseSchedules.userId, userId));
+  await db.delete(doseScheduleHistory).where(eq(doseScheduleHistory.userId, userId));
+  await db.delete(doseVials).where(eq(doseVials.userId, userId));
 }
 
 
@@ -762,10 +805,10 @@ export async function exportUserData(userId: number) {
   const mine = <T extends { userId: any }>(t: any) => db.select().from(t).where(eq((t as T).userId, userId));
   const [account] = await db.select({ email: users.email, name: users.name, createdAt: users.createdAt, sensitivities: users.sensitivities, birthDate: users.birthDate }).from(users).where(eq(users.id, userId)).limit(1);
   const [
-    mealRows, symptomRows, fitness, weights, waists, intake, lifts, supps, suppLogs, doses, schedules, labs, challenges,
+    mealRows, symptomRows, fitness, weights, waists, intake, lifts, supps, suppLogs, doses, schedules, labs, challenges, schedHist, vials,
   ] = await Promise.all([
     mine(meals), mine(symptoms), mine(fitnessProfile), mine(weightLogs), mine(waistLogs), mine(intakeLogs), mine(liftLogs),
-    mine(supplements), mine(supplementLogs), mine(doseLogs), mine(doseSchedules), mine(labResults), mine(reintroChallenges),
+    mine(supplements), mine(supplementLogs), mine(doseLogs), mine(doseSchedules), mine(labResults), mine(reintroChallenges), mine(doseScheduleHistory), mine(doseVials),
   ]);
   return {
     exportedAt: new Date().toISOString(),
@@ -773,7 +816,7 @@ export async function exportUserData(userId: number) {
     meals: mealRows, symptoms: symptomRows, fitnessProfile: fitness,
     weightLogs: weights, waistLogs: waists, intakeLogs: intake, liftLogs: lifts,
     supplements: supps, supplementLogs: suppLogs, doseLogs: doses, doseSchedules: schedules,
-    labResults: labs, reintroChallenges: challenges,
+    labResults: labs, reintroChallenges: challenges, doseScheduleHistory: schedHist, doseVials: vials,
   };
 }
 
@@ -817,7 +860,7 @@ export async function deleteUserAccount(userId: number): Promise<string[]> {
     const owned = [
       meals, symptoms, correlations, subscriptions, scanUsage, scanEvents, passwordResetTokens, reintroChallenges, fitnessProfile,
       weightLogs, waistLogs, supplements, supplementLogs, intakeLogs, liftLogs, triggerExplanations, doseLogs,
-      doseSchedules, labResults, pushSubscriptions, notificationPrefs, notificationLog,
+      doseSchedules, doseScheduleHistory, doseVials, labResults, pushSubscriptions, notificationPrefs, notificationLog,
     ];
     for (const t of owned) await tx.delete(t).where(eq((t as any).userId, userId));
     await tx.delete(users).where(eq(users.id, userId));
@@ -827,26 +870,26 @@ export async function deleteUserAccount(userId: number): Promise<string[]> {
 
 // ─── Reminders ───
 
-export type NotificationPrefs = { mealReminders: boolean; mealTimes: string[]; symptomCheckins: boolean; timeZone: string };
+export type NotificationPrefs = { mealReminders: boolean; mealTimes: string[]; symptomCheckins: boolean; doseReminders: boolean; doseReminderTime: string; timeZone: string };
 
 export async function getNotificationPrefs(userId: number): Promise<NotificationPrefs | null> {
   const db = await getDb();
   if (!db) return null;
   const [r] = await db.select().from(notificationPrefs).where(eq(notificationPrefs.userId, userId)).limit(1);
-  return r ? { mealReminders: r.mealReminders, mealTimes: r.mealTimes, symptomCheckins: r.symptomCheckins, timeZone: r.timeZone } : null;
+  return r ? { mealReminders: r.mealReminders, mealTimes: r.mealTimes, symptomCheckins: r.symptomCheckins, doseReminders: r.doseReminders, doseReminderTime: r.doseReminderTime, timeZone: r.timeZone } : null;
 }
 
 export async function saveNotificationPrefs(userId: number, p: NotificationPrefs) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.insert(notificationPrefs).values({ userId, ...p })
-    .onDuplicateKeyUpdate({ set: { mealReminders: p.mealReminders, mealTimes: p.mealTimes, symptomCheckins: p.symptomCheckins, timeZone: p.timeZone } });
+    .onDuplicateKeyUpdate({ set: { mealReminders: p.mealReminders, mealTimes: p.mealTimes, symptomCheckins: p.symptomCheckins, doseReminders: p.doseReminders, doseReminderTime: p.doseReminderTime, timeZone: p.timeZone } });
 }
 
 export async function listUsersWithReminders() {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(notificationPrefs).where(or(eq(notificationPrefs.mealReminders, true), eq(notificationPrefs.symptomCheckins, true)));
+  return db.select().from(notificationPrefs).where(or(eq(notificationPrefs.mealReminders, true), eq(notificationPrefs.symptomCheckins, true), eq(notificationPrefs.doseReminders, true)));
 }
 
 export async function saveSubscription(userId: number, sub: { endpoint: string; p256dh: string; auth: string }) {

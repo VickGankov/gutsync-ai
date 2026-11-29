@@ -190,6 +190,9 @@ function draw(doc: Doc, m: ReportModel) {
     if (m.protocol.compounds.length) {
       para(doc, "Doses the patient logged (as entered by the patient; the app does not verify them).", { size: 8.8, color: MUTED });
       table(doc, [{ label: "Compound", w: 150 }, { label: "Doses", w: 50, align: "right" }, { label: "First", w: 80 }, { label: "Latest", w: 80 }, { label: "Typical dose", w: 156 }], m.protocol.compounds.map(c => [c.name, String(c.count), c.first, c.last, c.typical]));
+      const sched = m.protocol.compounds.filter(c => c.schedule);
+      if (sched.length) para(doc, `Schedule the patient set: ${sched.map(c => `${c.name}, ${c.schedule}`).join("; ")}.`, { size: 8.8, color: MUTED });
+      if (m.protocol.changes.length) para(doc, `Changes the patient logged in this period: ${m.protocol.changes.map(c => `${c.date}, ${c.label}, ${c.text}`).join("; ")}.`, { size: 8.8, color: MUTED });
     }
     if (m.protocol.supplements.length) {
       para(doc, "Supplements taken:", { bold: true });

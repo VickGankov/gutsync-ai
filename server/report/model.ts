@@ -7,7 +7,9 @@ import type { TriggerStat } from "../../shared/triggers";
 import type { Confirmation } from "../../shared/triggerConfirm";
 import { REINTRO_GROUP_INFO, type ReintroGroup } from "../../shared/reintro";
 import { rangeStatus, rangeText, type RangeStatus } from "../../shared/labs";
-import { fmtMg } from "../../shared/dose";
+import { fmtMg, compoundKey } from "../../shared/dose";
+import { describeSchedule, parseSchedule } from "../../shared/doseSchedule";
+import { protocolChanges } from "../../shared/doseInsights";
 import { estimatedOneRepMax } from "../fitness";
 
 const DAY = 86_400_000;
@@ -29,6 +31,8 @@ export interface ReportInput {
   intake: Array<{ kind: string; amount: number; loggedAt: number }>;
   lifts: Array<{ exercise: string; weightLb: number; reps: number; loggedAt: number }>;
   doses: Array<{ compound: string; doseMcg: number; site: string | null; loggedAt: number }>;
+  doseSchedules?: Array<{ compoundKey: string; intervalDays: number; kind?: string | null; weekdays?: string | null; cycleOn?: number | null; cycleOff?: number | null; cycleStart?: string | null }>;
+  scheduleHistory?: Array<{ compoundKey: string; label: string; description: string; effectiveAt: number }>;
   supplements: Array<{ id: number; name: string; dose: string | null }>;
   supplementLogs: Array<{ supplementId: number; dateKey: string }>;
   labs: Array<{ marker: string; value: number; unit: string; refLow: number | null; refHigh: number | null; drawnOn: string }>;
@@ -60,7 +64,9 @@ export interface ReportModel {
   strength: Array<{ exercise: string; first: number; last: number; change: number; entries: number }>;
   labs: Array<{ marker: string; unit: string; value: number; drawnOn: string; range: string | null; status: RangeStatus | null; previous: { value: number; drawnOn: string } | null }> | null;
   protocol: {
-    compounds: Array<{ name: string; count: number; first: string; last: string; typical: string }>;
+    compounds: Array<{ name: string; count: number; first: string; last: string; typical: string; schedule: string | null }>;
+    /** Dose-size and schedule changes inside the period, oldest first. */
+    changes: Array<{ date: string; label: string; text: string }>;
     supplements: Array<{ name: string; dose: string | null; daysTaken: number }>;
   } | null;
   diary: { days: Array<{ date: string; lines: string[] }>; truncatedFrom: string | null };
@@ -182,18 +188,24 @@ export function buildReport(i: ReportInput): ReportModel {
     const doses = inRange(i.doses).sort((a, b) => a.loggedAt - b.loggedAt);
     const byC = new Map<string, typeof doses>();
     for (const d of doses) byC.set(d.compound, [...(byC.get(d.compound) ?? []), d]);
+    const sched = new Map((i.doseSchedules ?? []).map(r => [r.compoundKey, describeSchedule(parseSchedule(r))]));
+    const scheduleFor = (name: string) => sched.get(compoundKey(name)) ?? null;
+    const changes = protocolChanges(i.doses.map((d, n) => ({ ...d, id: n })), i.scheduleHistory ?? [])
+      .filter(c => c.at >= i.from && c.at <= i.to)
+      .sort((a, b) => a.at - b.at)
+      .map(c => ({ date: fmtDate(c.at, tz), label: c.label, text: c.text }));
     const compounds = Array.from(byC.entries()).map(([name, rows]) => {
       const doseCounts = new Map<number, number>();
       for (const r of rows) doseCounts.set(r.doseMcg, (doseCounts.get(r.doseMcg) ?? 0) + 1);
       const typical = Array.from(doseCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
       const distinct = doseCounts.size;
-      return { name, count: rows.length, first: fmtDate(rows[0].loggedAt, tz), last: fmtDate(rows[rows.length - 1].loggedAt, tz), typical: distinct > 1 ? `${fmtMg(typical)} (most common; ${distinct} different doses)` : fmtMg(typical) };
+      return { name, count: rows.length, first: fmtDate(rows[0].loggedAt, tz), last: fmtDate(rows[rows.length - 1].loggedAt, tz), typical: distinct > 1 ? `${fmtMg(typical)} (most common; ${distinct} different doses)` : fmtMg(typical), schedule: scheduleFor(name) };
     }).sort((a, b) => b.count - a.count);
     const fromKey = keyOf(i.from, tz), toKey = keyOf(i.to, tz);
     const taken = new Map<number, Set<string>>();
     for (const l of i.supplementLogs) if (l.dateKey >= fromKey && l.dateKey <= toKey) taken.set(l.supplementId, (taken.get(l.supplementId) ?? new Set()).add(l.dateKey));
     const supplements = i.supplements.map(s => ({ name: s.name, dose: s.dose, daysTaken: taken.get(s.id)?.size ?? 0 })).filter(s => s.daysTaken > 0).sort((a, b) => b.daysTaken - a.daysTaken);
-    protocol = compounds.length || supplements.length ? { compounds, supplements } : { compounds: [], supplements: [] };
+    protocol = { compounds, supplements, changes };
   }
 
   // Diary: the most recent 14 logged days in the period, oldest first, to keep the report readable

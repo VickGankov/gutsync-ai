@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const H = 3600_000;
 const state = {
   users: [] as any[], lastMeal: null as number | null, lastSymptom: null as number | null, lastCheckin: null as number | null,
+  doses: [] as any[], schedules: [] as any[],
   meals: [] as any[], subs: [{ endpoint: "https://push.example/1", p256dh: "k", auth: "a" }] as any[], claimed: new Set<string>(), deleted: [] as string[],
 };
 vi.mock("./db", () => ({
@@ -11,6 +12,8 @@ vi.mock("./db", () => ({
   getLastSymptomAt: async () => state.lastSymptom,
   lastNotificationAt: async () => state.lastCheckin,
   getMealsInRange: async () => state.meals,
+  getDosesByUser: async () => state.doses,
+  getDoseSchedules: async () => state.schedules,
   getSubscriptions: async () => state.subs,
   deleteSubscription: async (e: string) => { state.deleted.push(e); },
   claimNotification: async (u: number, k: string) => { const id = `${u}:${k}`; if (state.claimed.has(id)) return false; state.claimed.add(id); return true; },
@@ -77,5 +80,38 @@ describe("runReminderTick", () => {
     state.users = [user({ timeZone: "America/New_York", symptomCheckins: false })];
     expect(await runReminderTick(at("12:30"), send)).toBe(0); // 12:30 in LA is 15:30 in New York
     expect(await runReminderTick(Date.parse("2026-10-17T12:30:00-04:00"), send)).toBe(1);
+  });
+});
+
+describe("dose-day reminders", () => {
+  const SUN = (hhmm: string) => Date.parse(`2026-11-29T${hhmm}:00-08:00`); // a Sunday in Los Angeles
+  const dose = (loggedAt: number) => ({ id: loggedAt, compound: "Retatrutide", doseMcg: 1000, site: null, loggedAt });
+  const doseUser = (over: any = {}) => ({ userId: 5, mealReminders: false, mealTimes: ["12:30"], symptomCheckins: false, doseReminders: true, doseReminderTime: "09:00", timeZone: LA, ...over });
+  beforeEach(() => { Object.assign(state, { users: [doseUser()], doses: [dose(SUN("09:00") - 4 * 24 * H)], schedules: [{ compoundKey: "retatrutide", intervalDays: 3, kind: "weekdays", weekdays: "0,3" }], claimed: new Set() }); });
+
+  it("sends one generic nudge on a scheduled dose day, never naming the compound", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(1);
+    expect(await runReminderTick(SUN("09:05"), send)).toBe(0);
+    const payload = send.mock.calls[0][1];
+    expect(payload).toMatchObject({ tag: "dose-reminder" });
+    expect(JSON.stringify(payload).toLowerCase()).not.toContain("retatrutide");
+  });
+
+  it("stays quiet on a rest day, before the chosen time, or once today's dose is logged", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    state.schedules = [{ compoundKey: "retatrutide", intervalDays: 3, kind: "weekdays", weekdays: "1,4" }];
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(0);
+    state.schedules = [{ compoundKey: "retatrutide", intervalDays: 3, kind: "weekdays", weekdays: "0,3" }];
+    expect(await runReminderTick(SUN("08:30"), send)).toBe(0);
+    state.doses = [dose(SUN("07:00"))];
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is off unless the switch is on", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    state.users = [doseUser({ doseReminders: false, mealReminders: true })];
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(0);
   });
 });

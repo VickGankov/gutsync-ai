@@ -392,6 +392,28 @@ export const doseSchedules = mysqlTable("dose_schedules", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, (t) => ({ userCompound: uniqueIndex("dose_schedules_user_compound").on(t.userId, t.compoundKey) }));
 
+/** When the user changed a compound's schedule, so before/after comparisons know the date. */
+export const doseScheduleHistory = mysqlTable("dose_schedule_history", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  compoundKey: varchar("compoundKey", { length: 80 }).notNull(),
+  label: varchar("label", { length: 80 }).notNull(),
+  description: varchar("description", { length: 80 }).notNull(),
+  effectiveAt: bigint("effectiveAt", { mode: "number" }).notNull(),
+});
+
+/** A vial the user is working through: total amount, when it was mixed, and the beyond-use days they chose. */
+export const doseVials = mysqlTable("dose_vials", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  compound: varchar("compound", { length: 80 }).notNull(),
+  totalMcg: int("totalMcg").notNull(),
+  mixedAt: bigint("mixedAt", { mode: "number" }).notNull(),
+  beyondUseDays: int("beyondUseDays").notNull(),
+  label: varchar("label", { length: 60 }),
+  finishedAt: bigint("finishedAt", { mode: "number" }),
+});
+
 /** Blood work values the user entered or confirmed from an imported report. Units are kept as printed. */
 export const labResults = mysqlTable("lab_results", {
   id: int("id").autoincrement().primaryKey(),
@@ -425,6 +447,8 @@ export const notificationPrefs = mysqlTable("notification_prefs", {
   mealReminders: boolean("mealReminders").notNull().default(false),
   mealTimes: json("mealTimes").$type<string[]>().notNull(),
   symptomCheckins: boolean("symptomCheckins").notNull().default(false),
+  doseReminders: boolean("doseReminders").notNull().default(false),
+  doseReminderTime: varchar("doseReminderTime", { length: 5 }).notNull().default("09:00"),
   timeZone: varchar("timeZone", { length: 64 }).notNull().default("UTC"),
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 });

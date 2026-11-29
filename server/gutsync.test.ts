@@ -18,6 +18,12 @@ vi.mock("./db", () => ({
   getDosesByUser: vi.fn().mockResolvedValue([]),
   getDoseSchedules: vi.fn().mockResolvedValue([]),
   setDoseSchedule: vi.fn().mockResolvedValue(undefined),
+  addScheduleHistory: vi.fn().mockResolvedValue(undefined),
+  getScheduleHistory: vi.fn().mockResolvedValue([]),
+  getVials: vi.fn().mockResolvedValue([]),
+  addVial: vi.fn().mockResolvedValue(1),
+  setVialFinished: vi.fn().mockResolvedValue(true),
+  deleteVial: vi.fn().mockResolvedValue(undefined),
   deleteAllDoseData: vi.fn().mockResolvedValue(undefined),
   updateSymptomSeverity: vi.fn().mockResolvedValue(undefined),
   deleteSymptom: vi.fn().mockResolvedValue(undefined),
@@ -285,12 +291,15 @@ describe("Triggerplate Server Procedures", () => {
     const caller = () => appRouter.createCaller(createAuthContext());
     it("returns defaults with everything off for a new user", async () => {
       const r = await caller().reminders.get();
-      expect(r.prefs).toEqual({ mealReminders: false, mealTimes: ["08:00", "12:30", "18:30"], symptomCheckins: false, timeZone: "UTC" });
+      expect(r.prefs).toEqual({ mealReminders: false, mealTimes: ["08:00", "12:30", "18:30"], symptomCheckins: false, doseReminders: false, doseReminderTime: "09:00", timeZone: "UTC" });
       expect(r.devices).toBe(0);
     });
     it("saves cleaned times and rejects bad input", async () => {
       await caller().reminders.save({ mealReminders: true, mealTimes: ["18:30", "08:00", "08:00"], symptomCheckins: false, timeZone: "America/Los_Angeles" });
-      expect(db.saveNotificationPrefs).toHaveBeenLastCalledWith(1, { mealReminders: true, mealTimes: ["08:00", "18:30"], symptomCheckins: false, timeZone: "America/Los_Angeles" });
+      expect(db.saveNotificationPrefs).toHaveBeenLastCalledWith(1, { mealReminders: true, mealTimes: ["08:00", "18:30"], symptomCheckins: false, doseReminders: false, doseReminderTime: "09:00", timeZone: "America/Los_Angeles" });
+      await caller().reminders.save({ mealReminders: false, mealTimes: ["08:00"], symptomCheckins: false, doseReminders: true, doseReminderTime: "07:15", timeZone: "UTC" });
+      expect(db.saveNotificationPrefs).toHaveBeenLastCalledWith(1, expect.objectContaining({ doseReminders: true, doseReminderTime: "07:15" }));
+      await expect(caller().reminders.save({ mealReminders: false, mealTimes: ["08:00"], symptomCheckins: false, doseReminders: true, doseReminderTime: "7am", timeZone: "UTC" })).rejects.toThrow(/time/i);
       await expect(caller().reminders.save({ mealReminders: true, mealTimes: ["8am"], symptomCheckins: false, timeZone: "UTC" })).rejects.toThrow(/times/i);
       await expect(caller().reminders.save({ mealReminders: true, mealTimes: [], symptomCheckins: false, timeZone: "UTC" })).rejects.toThrow(/at least one/i);
       await expect(caller().reminders.save({ mealReminders: false, mealTimes: [], symptomCheckins: false, timeZone: "Mars/Base" })).rejects.toThrow(/time zone/i);
@@ -327,6 +336,20 @@ describe("Triggerplate Server Procedures", () => {
     it("saves a weekday schedule sorted, de-duplicated, with the smallest gap as intervalDays", async () => {
       await caller().dose.setSchedule({ compound: "  Thing ", schedule: { kind: "weekdays", days: [5, 1, 3, 1] } });
       expect(db.setDoseSchedule).toHaveBeenLastCalledWith(1, "thing", { kind: "weekdays", intervalDays: 2, weekdays: "1,3,5" });
+    });
+    it("remembers when a schedule changed, but not when it is saved unchanged", async () => {
+      await caller().dose.setSchedule({ compound: "Thing", schedule: { kind: "weekdays", days: [4, 1] } });
+      expect(db.addScheduleHistory).toHaveBeenLastCalledWith(1, expect.objectContaining({ compoundKey: "thing", description: "Mon, Thu" }));
+      vi.mocked(db.addScheduleHistory).mockClear();
+      vi.mocked(db.getDoseSchedules).mockResolvedValueOnce([{ compoundKey: "thing", intervalDays: 3, kind: "weekdays", weekdays: "1,4" }] as any);
+      await caller().dose.setSchedule({ compound: "Thing", schedule: { kind: "weekdays", days: [1, 4] } });
+      expect(db.addScheduleHistory).not.toHaveBeenCalled();
+    });
+    it("adds a vial for the signed-in user and rejects a future mix date", async () => {
+      await caller().dose.addVial({ compound: "Thing", totalMcg: 10_000, beyondUseDays: 28 });
+      expect(db.addVial).toHaveBeenLastCalledWith(1, expect.objectContaining({ compound: "Thing", totalMcg: 10_000, beyondUseDays: 28, label: null }));
+      await expect(caller().dose.addVial({ compound: "Thing", totalMcg: 10_000, beyondUseDays: 28, mixedAt: Date.now() + 86_400_000 })).rejects.toThrow(/future/);
+      await expect(caller().dose.addVial({ compound: "Thing", totalMcg: 0, beyondUseDays: 28 })).rejects.toThrow();
     });
     it("saves a 5 on / 2 off cycle with its start date", async () => {
       await caller().dose.setSchedule({ compound: "Thing", schedule: { kind: "cycle", on: 5, off: 2, start: "2026-11-02" } });

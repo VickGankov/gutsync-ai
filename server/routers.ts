@@ -20,7 +20,7 @@ import {
   saveFoodFiber,
   createWaistLog, getWaistLogs, deleteWaistLog,
   getSupplements, addSupplement, archiveSupplement, getSupplementLogs, setSupplementTaken,
-  setSupplementDose, setUserAvatar, getSupplementHistory, getLabResults, exportUserData, setUserSensitivities, getNotificationPrefs, saveNotificationPrefs, saveSubscription, getSubscriptions, deleteSubscription, addLabResults, updateLabResult, renameLabMarker, deleteLabResult,
+  setSupplementDose, setUserAvatar, getSupplementHistory, getLabResults, exportUserData, setUserSensitivities, getNotificationPrefs, saveNotificationPrefs, addScheduleHistory, getScheduleHistory, getVials, addVial, setVialFinished, deleteVial, saveSubscription, getSubscriptions, deleteSubscription, addLabResults, updateLabResult, renameLabMarker, deleteLabResult,
   updateMeal,
   deleteMeal,
   getMealsByUser,
@@ -74,7 +74,7 @@ import { findProduct } from "./productLookup";
 import { loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsights";
 import { ofMeals, pct } from "../shared/triggers";
 import { SITES, compoundKey, fmtMg } from "../shared/dose";
-import { minGapDays } from "../shared/doseSchedule";
+import { minGapDays, describeSchedule, parseSchedule, type Schedule } from "../shared/doseSchedule";
 import { googleConfigured } from "./googleAuth";
 import { pushConfigured, vapidPublicKey, sendToUser } from "./reminders";
 import { cleanSensitivities } from "../shared/sensitivities";
@@ -279,6 +279,16 @@ async function existingMarkers(userId: number) {
   return Array.from(new Set((await getLabResults(userId)).map(r => r.marker)));
 }
 
+
+/** Remember when a compound's schedule changed so before/after comparisons have a date. Skips no-op saves. */
+async function recordScheduleChange(userId: number, compound: string, next: Schedule) {
+  const key = compoundKey(compound).slice(0, 80);
+  const prev = (await getDoseSchedules(userId)).find(r => r.compoundKey === key);
+  const description = describeSchedule(next);
+  if (prev && describeSchedule(parseSchedule(prev)) === description) return;
+  await addScheduleHistory(userId, { compoundKey: key, label: compound.slice(0, 80), description: description.slice(0, 80), effectiveAt: Date.now() });
+}
+
 export const appRouter = router({
   system: systemRouter,
   auth: router({
@@ -330,7 +340,7 @@ export const appRouter = router({
 
   meals: router({
     list: protectedProcedure
-      .input(z.object({ limit: z.number().min(1).max(50).optional() }).optional())
+      .input(z.object({ limit: z.number().min(1).max(1000).optional() }).optional())
       .query(async ({ ctx, input }) => {
         return getMealsByUser(ctx.user.id, input?.limit ?? 20);
       }),
@@ -493,7 +503,7 @@ export const appRouter = router({
 
   symptoms: router({
     list: protectedProcedure
-      .input(z.object({ limit: z.number().min(1).max(50).optional() }).optional())
+      .input(z.object({ limit: z.number().min(1).max(1000).optional() }).optional())
       .query(async ({ ctx, input }) => {
         return getSymptomsByUser(ctx.user.id, input?.limit ?? 20);
       }),
@@ -763,7 +773,7 @@ export const appRouter = router({
         available: pushConfigured(),
         publicKey: vapidPublicKey(),
         devices: subs.length,
-        prefs: prefs ?? { mealReminders: false, mealTimes: DEFAULT_MEAL_TIMES, symptomCheckins: false, timeZone: "UTC" },
+        prefs: prefs ?? { mealReminders: false, mealTimes: DEFAULT_MEAL_TIMES, symptomCheckins: false, doseReminders: false, doseReminderTime: "09:00", timeZone: "UTC" },
       };
     }),
 
@@ -772,6 +782,8 @@ export const appRouter = router({
         mealReminders: z.boolean(),
         mealTimes: z.array(z.string()).max(10),
         symptomCheckins: z.boolean(),
+        doseReminders: z.boolean().optional(),
+        doseReminderTime: z.string().optional(),
         timeZone: z.string().max(64),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -779,7 +791,13 @@ export const appRouter = router({
         if (input.mealTimes.some(t => !isValidTime(t))) throw new TRPCError({ code: "BAD_REQUEST", message: "Use times like 08:00." });
         const mealTimes = normalizeTimes(input.mealTimes);
         if (input.mealReminders && mealTimes.length === 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Add at least one reminder time." });
-        await saveNotificationPrefs(ctx.user.id, { mealReminders: input.mealReminders, mealTimes: mealTimes.length ? mealTimes : DEFAULT_MEAL_TIMES, symptomCheckins: input.symptomCheckins, timeZone: input.timeZone });
+        if (input.doseReminderTime !== undefined && !isValidTime(input.doseReminderTime)) throw new TRPCError({ code: "BAD_REQUEST", message: "Use a time like 09:00." });
+        const prev = await getNotificationPrefs(ctx.user.id);
+        await saveNotificationPrefs(ctx.user.id, {
+          mealReminders: input.mealReminders, mealTimes: mealTimes.length ? mealTimes : DEFAULT_MEAL_TIMES, symptomCheckins: input.symptomCheckins,
+          doseReminders: input.doseReminders ?? prev?.doseReminders ?? false, doseReminderTime: input.doseReminderTime ?? prev?.doseReminderTime ?? "09:00",
+          timeZone: input.timeZone,
+        });
         return { success: true };
       }),
 
@@ -925,9 +943,11 @@ export const appRouter = router({
 
   dose: router({
     list: protectedProcedure.query(async ({ ctx }) => {
-      const [doses, schedules] = await Promise.all([getDosesByUser(ctx.user.id, 200), getDoseSchedules(ctx.user.id)]);
+      const [doses, schedules, history, vials] = await Promise.all([getDosesByUser(ctx.user.id, 200), getDoseSchedules(ctx.user.id), getScheduleHistory(ctx.user.id), getVials(ctx.user.id)]);
       return {
         doses,
+        history: history.map(h => ({ compoundKey: h.compoundKey, label: h.label, description: h.description, effectiveAt: h.effectiveAt })),
+        vials,
         schedules: schedules.map(s => ({ compound: s.compoundKey, intervalDays: s.intervalDays, kind: s.kind, weekdays: s.weekdays, cycleOn: s.cycleOn, cycleOff: s.cycleOff, cycleStart: s.cycleStart })),
       };
     }),
@@ -992,6 +1012,7 @@ export const appRouter = router({
     setInterval: protectedProcedure
       .input(z.object({ compound: z.string().trim().min(1).max(80), days: z.number().int().min(1).max(60) }))
       .mutation(async ({ ctx, input }) => {
+        await recordScheduleChange(ctx.user.id, input.compound, { kind: "interval", days: input.days });
         await setDoseSchedule(ctx.user.id, compoundKey(input.compound).slice(0, 80), { kind: "interval", intervalDays: input.days });
         return { success: true } as const;
       }),
@@ -1009,6 +1030,7 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const s = input.schedule;
         const key = compoundKey(input.compound).slice(0, 80);
+        await recordScheduleChange(ctx.user.id, input.compound, s.kind === "weekdays" ? { kind: "weekdays", days: Array.from(new Set(s.days)).sort((a, b) => a - b) } : s);
         if (s.kind === "interval") await setDoseSchedule(ctx.user.id, key, { kind: "interval", intervalDays: s.days });
         else if (s.kind === "weekdays") {
           const days = Array.from(new Set(s.days)).sort((a, b) => a - b);
@@ -1016,6 +1038,38 @@ export const appRouter = router({
         } else {
           await setDoseSchedule(ctx.user.id, key, { kind: "cycle", intervalDays: minGapDays(s), cycleOn: s.on, cycleOff: s.off, cycleStart: s.start });
         }
+        return { success: true } as const;
+      }),
+
+    /** A vial being worked through. The user chooses the beyond-use days; the app only counts down. */
+    addVial: protectedProcedure
+      .input(z.object({
+        compound: z.string().trim().min(1).max(80),
+        totalMcg: z.number().int().min(1).max(1_000_000),
+        beyondUseDays: z.number().int().min(1).max(365),
+        mixedAt: z.number().int().optional(),
+        label: z.string().trim().max(60).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const now = Date.now();
+        const mixedAt = input.mixedAt ?? now;
+        if (mixedAt > now + 5 * 60_000 || mixedAt < now - 366 * 86_400_000) throw new TRPCError({ code: "BAD_REQUEST", message: "Mixed date must be within the last year and not in the future" });
+        const id = await addVial(ctx.user.id, { compound: input.compound, totalMcg: input.totalMcg, mixedAt, beyondUseDays: input.beyondUseDays, label: input.label || null });
+        return { id };
+      }),
+
+    finishVial: protectedProcedure
+      .input(z.object({ id: z.number().int(), finished: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        const ok = await setVialFinished(ctx.user.id, input.id, input.finished ? Date.now() : null);
+        if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Vial not found" });
+        return { success: true } as const;
+      }),
+
+    removeVial: protectedProcedure
+      .input(z.object({ id: z.number().int() }))
+      .mutation(async ({ ctx, input }) => {
+        await deleteVial(ctx.user.id, input.id);
         return { success: true } as const;
       }),
 
