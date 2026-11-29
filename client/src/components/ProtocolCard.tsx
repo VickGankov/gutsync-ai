@@ -178,9 +178,17 @@ export default function ProtocolCard() {
                 <div className="min-w-0">
                   <p className="font-display text-lg leading-tight truncate">{st.name}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{fmtMg(st.latest!.doseMcg)}{st.latest!.site && suggested ? ` · next ${SITE_LABEL[suggested]}` : ""}</p>
+                  <button type="button" onClick={() => setEditKey(editKey === st.key ? null : st.key)}
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                    <Settings2 className="h-3 w-3" />{describeSchedule(sched)}{st.interval.explicit ? "" : " (auto)"}<Pencil className="h-2.5 w-2.5 text-muted-foreground" />
+                  </button>
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${chipTone}`}>{chipText}</span>
               </div>
+              {editKey === st.key && (
+                <ScheduleEditor current={sched} saving={saveSchedule.isPending} onCancel={() => setEditKey(null)}
+                  onSave={s2 => saveSchedule.mutate({ compound: st.name, schedule: s2 })} />
+              )}
               {(() => {
                 const l = st.latest!;
                 const recent = recentDose(st.key);
@@ -230,16 +238,6 @@ export default function ProtocolCard() {
                 <button type="button" className="mt-2 text-xs font-medium underline underline-offset-2" onClick={() => oneTap(st, true)} disabled={quickLog.isPending}>
                   Log another {fmtMg(st.latest!.doseMcg)} now
                 </button>
-                <div className="mt-2 text-[11px] text-muted-foreground">
-                  {editKey === st.key ? (
-                    <ScheduleEditor current={sched} saving={saveSchedule.isPending} onCancel={() => setEditKey(null)}
-                      onSave={s2 => saveSchedule.mutate({ compound: st.name, schedule: s2 })} />
-                  ) : (
-                    <button onClick={() => setEditKey(st.key)} className="inline-flex items-center gap-1">
-                      <Settings2 className="w-3 h-3" /> {describeSchedule(sched)}{st.interval.explicit ? "" : " (from your doses)"} · change
-                    </button>
-                  )}
-                </div>
                 <CompoundAbout name={st.latest!.compound} />
               </Disclosure>
             </div>

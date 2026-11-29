@@ -39,8 +39,22 @@ export default function ScheduleEditor({ current, saving, onSave, onCancel }: {
     });
   }, [draft, todayKey]);
 
+  const PRESETS: { label: string; apply: () => void; on: boolean }[] = [
+    { label: "Daily", apply: () => { setKind("interval"); setDays(1); }, on: kind === "interval" && days === 1 },
+    { label: "3× a week", apply: () => { setKind("weekdays"); setWeekdays([1, 3, 5]); }, on: kind === "weekdays" && weekdays.join() === "1,3,5" },
+    { label: "Twice a week", apply: () => { setKind("weekdays"); setWeekdays([1, 4]); }, on: kind === "weekdays" && weekdays.join() === "1,4" },
+    { label: "Weekly", apply: () => { setKind("interval"); setDays(7); }, on: kind === "interval" && days === 7 },
+  ];
+
   return (
     <div className="mt-2 rounded-xl border border-border/60 bg-background p-3 space-y-3 text-foreground">
+      <div>
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium mb-1">How often</p>
+        <div className="flex gap-1.5 flex-wrap">
+          {PRESETS.map(p => <button key={p.label} type="button" className={chip(p.on)} onClick={p.apply}>{p.label}</button>)}
+        </div>
+      </div>
+      <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium -mb-1.5">Or customise</p>
       <div className="flex gap-1.5 flex-wrap">
         <button type="button" className={chip(kind === "interval")} onClick={() => setKind("interval")}>Every N days</button>
         <button type="button" className={chip(kind === "weekdays")} onClick={() => setKind("weekdays")}>Days of the week</button>
