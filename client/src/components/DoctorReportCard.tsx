@@ -2,11 +2,15 @@
 
 import { useState } from "react";
 import { FileText } from "lucide-react";
+import { Link } from "wouter";
+import { trpc } from "@/lib/trpc";
 
 const PERIODS = [7, 14, 30, 60, 90] as const;
 
 export default function DoctorReportCard() {
   const [days, setDays] = useState<number>(30);
+  const status = trpc.subscription.status.useQuery(undefined, { retry: false });
+  const locked = !!status.data && status.data.paywallEnabled && status.data.plan === "free";
   const href = `/api/report.pdf?days=${days}&tz=${new Date().getTimezoneOffset()}`;
   return (
     <div className="tc tc-labs border  rounded-2xl p-5 mb-5">
@@ -31,9 +35,13 @@ export default function DoctorReportCard() {
             </button>
           ))}
         </div>
-        <a href={href} target="_blank" rel="noopener" className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">
-          Download
-        </a>
+        {locked ? (
+          <Link href="/billing" className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">Premium</Link>
+        ) : (
+          <a href={href} target="_blank" rel="noopener" className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">
+            Download
+          </a>
+        )}
       </div>
     </div>
   );

@@ -73,6 +73,7 @@ export function registerReportRoute(app: Express) {
   app.get("/api/report.pdf", async (req: Request, res: Response) => {
     let userId: number;
     try { userId = (await sdk.authenticateRequest(req)).id; } catch { res.status(401).type("text/plain").send("Sign in to download your report."); return; }
+    if (ENV.paywallEnabled && !hasFeature((await getEntitlement(userId)).plan, "report", true)) { res.status(403).type("text/plain").send("The doctor report is part of the paid plan."); return; }
     if (!allowReport(userId)) { res.status(429).type("text/plain").send("Please wait a minute and try again."); return; }
     try {
       const { days, tz } = parseReportQuery(req.query);

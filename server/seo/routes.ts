@@ -61,8 +61,8 @@ export function landingPage(): string {
 <section class="wide">
 <h2>Pricing</h2>
 <div class="cards">
-<div class="card"><h3>Free</h3><p class="price">$0</p><p>Meal and symptom logging, trigger spotting, 10 scans a day.</p></div>
-<div class="card"><h3>Premium</h3><p class="price">$10<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
+<div class="card"><h3>Free</h3><p class="price">$0</p><p>Meal and symptom logging, trigger spotting, 5 scans a day.</p></div>
+<div class="card"><h3>Premium</h3><p class="price">$10<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, the doctor report, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
 </div>
 </section>
 

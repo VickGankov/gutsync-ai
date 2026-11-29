@@ -2,10 +2,10 @@
 // scan limit; premium is the paid tier. Gated features only lock when the paywall is switched on.
 
 export type Plan = "free" | "tester" | "founder" | "premium";
-export type GatedFeature = "labs" | "protocol";
+export type GatedFeature = "labs" | "protocol" | "report";
 
-export const SCAN_LIMITS: Record<Plan, number> = { free: 10, tester: 10, founder: 20, premium: 50 };
-export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol"];
+export const SCAN_LIMITS: Record<Plan, number> = { free: 5, tester: 10, founder: 20, premium: 50 };
+export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol", "report"];
 export const MAX_FOUNDERS_DEFAULT = 30;
 /** What premium costs on the web (USD). Keep in step with the Stripe prices. */
 export const PRICES = { month: 10, year: 99 } as const;
@@ -28,7 +28,7 @@ export function resolvePlan(opts: { premium: boolean; founder: boolean; tester?:
 }
 
 export function featureLabel(f: GatedFeature): string {
-  return f === "labs" ? "Lab results" : "The reintroduction protocol";
+  return f === "labs" ? "Lab results" : f === "report" ? "The doctor report" : "The reintroduction protocol";
 }
 
 /** Case-insensitive, whitespace-tolerant compare of a typed code against the configured one. */
@@ -43,7 +43,7 @@ export function founderCodeMatches(typed: string, configured: string): boolean {
 
 /** Turns a server error message into something a person can read (PREMIUM_REQUIRED:labs → a sentence). */
 export function friendlyPlanError(message: string): string {
-  const m = /^PREMIUM_REQUIRED:(labs|protocol)/.exec(message);
+  const m = /^PREMIUM_REQUIRED:(labs|protocol|report)/.exec(message);
   if (!m) return message;
   return `${featureLabel(m[1] as GatedFeature)} ${m[1] === "labs" ? "are" : "is"} part of the paid plan.`;
 }

@@ -145,7 +145,7 @@ export default function Billing() {
             <tbody className="divide-y divide-border/50">
               <tr><td className="py-1.5">Scans a day</td><td>{SCAN_LIMITS.free}</td><td>{SCAN_LIMITS.premium}</td></tr>
               <tr><td className="py-1.5">Meal and symptom log, trigger finder</td><td>Yes</td><td>Yes</td></tr>
-              <tr><td className="py-1.5">Doctor report (PDF)</td><td>Yes</td><td>Yes</td></tr>
+              <tr><td className="py-1.5">Doctor report (PDF)</td><td>{d.paywallEnabled ? "No" : "Yes"}</td><td>Yes</td></tr>
               <tr><td className="py-1.5">3-day reintroduction tests</td><td>{d.paywallEnabled ? "First one free" : "Yes"}</td><td>Yes</td></tr>
               <tr><td className="py-1.5">Lab results</td><td>{d.paywallEnabled ? "No" : "Yes"}</td><td>Yes</td></tr>
               <tr><td className="py-1.5">Price</td><td>$0</td><td>${PRICES.month}/mo or ${PRICES.year}/yr</td></tr>

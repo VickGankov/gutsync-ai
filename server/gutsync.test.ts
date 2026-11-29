@@ -596,8 +596,8 @@ describe("Triggerplate Server Procedures", () => {
       expect(result.tier).toBe("free");
       expect(result.isPremium).toBe(false);
       expect(result.todayScans).toBe(1);
-      expect(result.dailyLimit).toBe(10);
-      expect(result.scansRemaining).toBe(9);
+      expect(result.dailyLimit).toBe(5);
+      expect(result.scansRemaining).toBe(4);
     });
 
     it("returns premium status with the 50 a day limit", async () => {
