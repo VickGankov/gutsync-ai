@@ -3,7 +3,7 @@
  */
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, Zap, FlaskConical, Route, Check, Loader2 } from "lucide-react";
+import { X, Sparkles, Zap, FlaskConical, FileText, Route, Check, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 
@@ -18,6 +18,7 @@ interface PaywallProps {
 
 const PREMIUM_FEATURES = [
   { icon: Zap, label: "50 food scans a day" },
+  { icon: FileText, label: "Report for your doctor (PDF)" },
   { icon: FlaskConical, label: "Lab results tracking" },
   { icon: Route, label: "Reintroduction protocol" },
   { icon: Sparkles, label: "Everything else, as it ships" },

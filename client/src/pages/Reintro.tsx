@@ -11,6 +11,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import { friendlyPlanError } from "@shared/plans";
+import PremiumHint from "@/components/PremiumHint";
 import {
   REINTRO_GROUPS,
   REINTRO_GROUP_INFO,
@@ -278,6 +279,7 @@ export default function Reintro() {
         </Link>
         <h1 className="text-2xl tracking-tight flex items-center gap-2"><FlaskConical className="w-6 h-6 text-primary" /> Reintroduction</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Test one FODMAP group at a time to learn what you actually tolerate.</p>
+        <PremiumHint className="mt-2">Your first test is free. More tests are part of Premium</PremiumHint>
       </motion.div>
 
       {activeView}

@@ -7,6 +7,7 @@ import Disclosure from "@/components/Disclosure";
 import MarkerPicker, { type MarkerOption } from "@/components/MarkerPicker";
 import { toast } from "sonner";
 import { friendlyPlanError } from "@shared/plans";
+import PremiumHint from "@/components/PremiumHint";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, ReferenceArea, ReferenceLine } from "recharts";
 import { trpc } from "@/lib/trpc";
 import { prepareImageForUpload } from "@/lib/image";
@@ -157,6 +158,7 @@ export default function LabsPanel() {
         <h2 className="text-sm font-semibold">Blood work</h2>
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">Timing only, not medical advice. Ranges are the ones on your own report.</p>
+      <PremiumHint className="mb-3">Blood work tracking is part of Premium</PremiumHint>
 
       <div className="flex gap-2 mb-3">
         <button type="button" onClick={() => setEntryOpen(true)} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-sm font-medium">

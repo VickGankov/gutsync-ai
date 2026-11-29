@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileText } from "lucide-react";
-import { Link } from "wouter";
+import PremiumHint from "@/components/PremiumHint";
 import { trpc } from "@/lib/trpc";
 
 const PERIODS = [7, 14, 30, 60, 90] as const;
@@ -36,13 +36,14 @@ export default function DoctorReportCard() {
           ))}
         </div>
         {locked ? (
-          <Link href="/billing" className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">Premium</Link>
+          <span className="text-xs text-muted-foreground px-1">Part of Premium</span>
         ) : (
           <a href={href} target="_blank" rel="noopener" className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">
             Download
           </a>
         )}
       </div>
+      {locked && <PremiumHint className="mt-2.5">See what Premium includes</PremiumHint>}
     </div>
   );
 }
