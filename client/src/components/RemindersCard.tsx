@@ -6,20 +6,10 @@ import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
 import { installPlatform, isStandalone } from "@/lib/install";
+import { registerThisDevice, supportsPush } from "@/lib/push";
 import { DEFAULT_MEAL_TIMES, MAX_MEAL_TIMES, normalizeTimes } from "@shared/reminders";
 
 const timeInput = "bg-background border border-border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
-
-function urlBase64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-
-const supportsPush = () =>
-  typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
 export default function RemindersCard() {
   const utils = trpc.useUtils();
@@ -31,8 +21,6 @@ export default function RemindersCard() {
 
   const [meal, setMeal] = useState(false);
   const [check, setCheck] = useState(false);
-  const [dose, setDose] = useState(false);
-  const [doseTime, setDoseTime] = useState("09:00");
   const [times, setTimes] = useState<string[]>(DEFAULT_MEAL_TIMES);
   const [thisDevice, setThisDevice] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,10 +29,10 @@ export default function RemindersCard() {
   useEffect(() => {
     const p = q.data?.prefs;
     if (!p) return;
-    setMeal(p.mealReminders); setCheck(p.symptomCheckins); setTimes(p.mealTimes); setDose(p.doseReminders); setDoseTime(p.doseReminderTime);
+    setMeal(p.mealReminders); setCheck(p.symptomCheckins); setTimes(p.mealTimes);
     // Keep the time zone current if you travel.
-    if ((p.mealReminders || p.symptomCheckins || p.doseReminders) && p.timeZone !== tz) {
-      save.mutate({ ...p, timeZone: tz });
+    if ((p.mealReminders || p.symptomCheckins) && p.timeZone !== tz) {
+      save.mutate({ mealReminders: p.mealReminders, mealTimes: p.mealTimes, symptomCheckins: p.symptomCheckins, timeZone: tz });
     }
   }, [q.data?.prefs]);
 
@@ -61,17 +49,12 @@ export default function RemindersCard() {
   const blocked = typeof Notification !== "undefined" && Notification.permission === "denied";
 
   /** Ask permission and register this device. Returns false (with a message) if it can't be done. */
-  const ensureDevice = async (): Promise<boolean> => {
+  const ensureDevice = async (fresh = false): Promise<boolean> => {
     if (!q.data?.available) { toast.error("Reminders aren't set up on the server yet."); return false; }
-    const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (perm !== "granted") { toast.error("Notifications are blocked. Allow them for this site in your browser settings."); return false; }
+    const r = await registerThisDevice(q.data.publicKey, fresh);
+    if (!r.ok) { toast.error(r.message); return false; }
     try {
-      const reg = await navigator.serviceWorker.ready;
-      let sub = await reg.pushManager.getSubscription();
-      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(q.data.publicKey) });
-      const j = sub.toJSON();
-      if (!j.endpoint || !j.keys?.p256dh || !j.keys?.auth) throw new Error("incomplete subscription");
-      await subscribe.mutateAsync({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      await subscribe.mutateAsync(r.sub);
       setThisDevice(true);
       utils.reminders.get.invalidate();
       return true;
@@ -81,9 +64,9 @@ export default function RemindersCard() {
     }
   };
 
-  const persist = async (next: { meal: boolean; check: boolean; times: string[]; dose?: boolean; doseTime?: string }) => {
+  const persist = async (next: { meal: boolean; check: boolean; times: string[] }) => {
     try {
-      await save.mutateAsync({ mealReminders: next.meal, symptomCheckins: next.check, mealTimes: next.times, doseReminders: next.dose ?? dose, doseReminderTime: next.doseTime ?? doseTime, timeZone: tz });
+      await save.mutateAsync({ mealReminders: next.meal, symptomCheckins: next.check, mealTimes: next.times, timeZone: tz });
       return true;
     } catch (e: any) {
       toast.error(e?.message || "Couldn't save");
@@ -91,13 +74,14 @@ export default function RemindersCard() {
     }
   };
 
-  const toggle = async (which: "meal" | "check" | "dose", on: boolean) => {
+  const toggle = async (which: "meal" | "check", on: boolean) => {
     if (busy) return;
     setBusy(true);
     try {
-      if (on && !thisDevice && !(await ensureDevice())) return;
-      const next = { meal: which === "meal" ? on : meal, check: which === "check" ? on : check, times, dose: which === "dose" ? on : dose };
-      if (await persist(next)) { setMeal(next.meal); setCheck(next.check); setDose(next.dose); }
+      // The browser can hold a subscription the server no longer has (e.g. the push service dropped it), so re-register then too.
+      if (on && (!thisDevice || q.data?.devices === 0) && !(await ensureDevice(thisDevice))) return;
+      const next = { meal: which === "meal" ? on : meal, check: which === "check" ? on : check, times };
+      if (await persist(next)) { setMeal(next.meal); setCheck(next.check); }
     } finally { setBusy(false); }
   };
 
@@ -108,15 +92,18 @@ export default function RemindersCard() {
     if (meal) await persist({ meal, check, times: clean });
   };
 
-  const changeDoseTime = async (t: string) => {
-    setDoseTime(t);
-    if (dose && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) await persist({ meal, check, times: q.data?.prefs.mealTimes ?? DEFAULT_MEAL_TIMES, doseTime: t });
+  const sendTest = async () => {
+    try {
+      let r = await test.mutateAsync(undefined);
+      if (r.delivered === 0 && q.data?.available && supportsPush()) {
+        // Registered but nothing arrived, or not registered at all: replace this device's subscription and try once more.
+        if (!(await ensureDevice(true))) return;
+        r = await test.mutateAsync({ resubscribed: true });
+      }
+      if (r.delivered > 0) toast.success("Sent. It should arrive in a few seconds.");
+      else toast.error("The push service didn't accept it. Check that notifications are allowed for this site, then try again.");
+    } catch (e: any) { toast.error(e?.message || "Couldn't send"); }
   };
-
-  const sendTest = () => test.mutate(undefined, {
-    onSuccess: r => r.delivered > 0 ? toast.success("Sent. It should arrive in a few seconds.") : toast.error("No device received it. Turn a reminder on here first."),
-    onError: e => toast.error(e.message || "Couldn't send"),
-  });
 
   const note = iosNeedsInstall
     ? "On iPhone, add Triggerplate to your Home Screen first (Profile, Add to Home Screen), then open it from there to turn reminders on."
@@ -173,30 +160,15 @@ export default function RemindersCard() {
           </div>
           <Switch checked={check} disabled={disabled} onCheckedChange={v => toggle("check", v)} aria-label="Symptom check-ins" />
         </div>
-
-        <div>
-          <div className="flex items-center justify-between">
-            <div className="pr-3">
-              <p className="text-sm text-foreground">Dose-day reminder</p>
-              <p className="text-xs text-muted-foreground">One nudge on days a dose is due by your schedule, skipped if already logged</p>
-            </div>
-            <Switch checked={dose} disabled={disabled} onCheckedChange={v => toggle("dose", v)} aria-label="Dose-day reminder" />
-          </div>
-          {dose && (
-            <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
-              At <input type="time" className={timeInput} value={doseTime} aria-label="Dose reminder time" onChange={e => changeDoseTime(e.target.value)} />
-            </div>
-          )}
-        </div>
       </div>
 
-      {(meal || check || dose) && thisDevice && !note && (
+      {(meal || check) && thisDevice && !note && (
         <button type="button" onClick={sendTest} disabled={test.isPending} className="mt-3 text-xs font-semibold text-primary disabled:opacity-60 underline decoration-primary/30 underline-offset-4">
           {test.isPending ? "Sending..." : "Send a test notification"}
         </button>
       )}
-      {(meal || check || dose) && thisDevice && (
-        <p className="text-[11px] text-muted-foreground mt-2">Times follow your phone's time zone ({tz}). Notifications never include what you ate or took.</p>
+      {(meal || check) && thisDevice && (
+        <p className="text-[11px] text-muted-foreground mt-2">Times follow your phone's time zone ({tz}). Notifications never include what you ate.</p>
       )}
     </div>
   );

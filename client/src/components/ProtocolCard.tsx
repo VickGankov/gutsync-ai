@@ -3,7 +3,7 @@
 
 import InfoSheet from "@/components/InfoSheet";
 import { TONE } from "@/lib/tones";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Syringe, Plus, Loader2, Settings2, Zap, Pencil, Check } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import CompoundAbout from "@/components/protocol/CompoundAbout";
 import DoseEditor from "@/components/protocol/DoseEditor";
 import ProtocolChanges from "@/components/protocol/ProtocolChanges";
 import VialTracker from "@/components/protocol/VialTracker";
+import DoseReminder from "@/components/protocol/DoseReminder";
 import { joinBlend, splitBlend } from "@shared/compoundInfo";
 
 const inputCls =
@@ -65,6 +66,8 @@ export default function ProtocolCard() {
   const [when, setWhen] = useState("");
   const [editKey, setEditKey] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open) formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open]);
 
   // Defaults come from the last dose: same compound and amount, next site in the rotation.
   const compoundValue = compound ?? latest?.compound ?? "Retatrutide";
@@ -156,11 +159,82 @@ export default function ProtocolCard() {
           <span className="tc-chip"><Syringe className="w-4 h-4" style={{ color: TONE.protocol.ink }} /></span>
           <h2 className="text-sm font-semibold">Dose log</h2>
           <InfoSheet topic="protocol" />
+          <DoseReminder hasDoses={doses.length > 0} />
         </div>
         <Button size="sm" variant={open ? "outline" : "default"} className="h-8 rounded-xl gap-1" onClick={() => setOpen(v => !v)}>
           <Plus className="w-3.5 h-3.5" /> {open ? "Close" : "Log dose"}
         </Button>
       </div>
+
+      {/* Log form */}
+      {open && (
+        <div ref={formRef} className="rounded-xl border border-border/60 p-3 mb-3 space-y-3 scroll-mt-20">
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">Compound</p>
+            <div className="flex flex-wrap gap-1.5">
+              {COMPOUND_PRESETS.map(c => (
+                <button key={c} type="button" className={chip(isBlend ? blendParts.includes(c) : compoundValue === c)}
+                  onClick={() => (isBlend ? togglePart(c) : setCompound(c))}>{c}</button>
+              ))}
+              <button type="button" className={chip(isBlend)} onClick={() => {
+                if (isBlend) { setBlendMode(false); setCompound(blendParts[0] ?? null); }
+                else { setBlendMode(true); setCompound(isPreset ? compoundValue : "Other"); }
+              }}>Blend</button>
+              <button type="button" className={chip(!isPreset && !isBlend)} onClick={() => { setBlendMode(false); setCompound(other || "Other"); }}>Other</button>
+            </div>
+            {isBlend && <p className="text-[11px] text-muted-foreground mt-1.5">Tap each part. Logged as {blendParts.length ? joinBlend(blendParts) : "…"}. Enter the total dose per injection.</p>}
+            {!isPreset && !isBlend && (
+              <input className={`${inputCls} mt-2`} placeholder="Name" value={other || (compoundValue === "Other" ? "" : compoundValue)}
+                onChange={e => { setOther(e.target.value); setCompound(e.target.value || "Other"); }} />
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs text-muted-foreground">
+              <span className="flex items-center justify-between">
+                Dose
+                <span className="flex gap-1">
+                  {(["mg", "mcg"] as const).map(u => (
+                    <button key={u} type="button" onClick={() => { setUnit(u); setMg(null); }}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${unit === u ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{u}</button>
+                  ))}
+                </span>
+              </span>
+              <input className={`${inputCls} mt-1`} type="number" inputMode="decimal" step={unit === "mg" ? "0.05" : "1"} min="0" value={mgValue} onChange={e => setMg(e.target.value)} placeholder={unit === "mg" ? "e.g. 1" : "e.g. 250"} />
+            </label>
+            <label className="text-xs text-muted-foreground">
+              Time (blank = now)
+              <input className={`${inputCls} mt-1`} type="datetime-local" max={toLocalInput(Date.now())} value={when} onChange={e => setWhen(e.target.value)} />
+            </label>
+          </div>
+          <div>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">Injection site {doses.some(d => d.site) && <span className="normal-case tracking-normal">(rested longest is selected)</span>}</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {usage.map(u => {
+                const on = siteValue === u.site;
+                return (
+                  <button key={u.site} type="button" onClick={() => setSite(u.site)}
+                    className={`rounded-xl border px-3 py-2 text-left transition-colors ${on ? "bg-primary text-primary-foreground border-primary" : "bg-muted/60 border-transparent"}`}>
+                    <span className="flex items-center justify-between text-xs font-medium">
+                      {SITE_LABEL[u.site]}
+                      {u.reactions > 0 && <span title="A reaction was logged after a dose here" className="h-2 w-2 rounded-full" style={{ background: "oklch(0.7 0.15 25)" }} />}
+                    </span>
+                    <span className={`block text-[10px] ${on ? "opacity-80" : "text-muted-foreground"}`}>
+                      {u.daysAgo === null ? "Not used yet" : u.daysAgo === 0 ? "Used today" : `${u.daysAgo} day${u.daysAgo === 1 ? "" : "s"} ago`}{u.count28 > 0 ? ` · ${u.count28}× in 28 d` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className={`${chip(site === "none")} mt-1.5`} onClick={() => setSite(site === "none" ? null : "none")}>No site / not an injection</button>
+            {reuseNote && <p className="text-[11px] text-muted-foreground mt-1.5">{reuseNote}</p>}
+            {usage.some(u => u.reactions > 0) && <p className="text-[11px] text-muted-foreground mt-1">Red dot: a reaction was logged within 3 days of a dose here. If it persists, tell your doctor.</p>}
+          </div>
+          <input className={inputCls} placeholder="Note (optional): vial, batch, how it went" maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
+          <Button className="w-full" onClick={submit} disabled={logDose.isPending}>
+            {logDose.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}Save dose
+          </Button>
+        </div>
+      )}
 
       {/* Status, one row per compound */}
       {statuses.length > 0 ? (
@@ -250,76 +324,6 @@ export default function ProtocolCard() {
         </div>
       ) : (
         !open && <p className="text-sm text-muted-foreground mb-3">No doses yet. Log one to see your day count, sites and side effects.</p>
-      )}
-
-      {/* Log form */}
-      {open && (
-        <div className="rounded-xl border border-border/60 p-3 mb-3 space-y-3">
-          <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">Compound</p>
-            <div className="flex flex-wrap gap-1.5">
-              {COMPOUND_PRESETS.map(c => (
-                <button key={c} type="button" className={chip(isBlend ? blendParts.includes(c) : compoundValue === c)}
-                  onClick={() => (isBlend ? togglePart(c) : setCompound(c))}>{c}</button>
-              ))}
-              <button type="button" className={chip(isBlend)} onClick={() => {
-                if (isBlend) { setBlendMode(false); setCompound(blendParts[0] ?? null); }
-                else { setBlendMode(true); setCompound(isPreset ? compoundValue : "Other"); }
-              }}>Blend</button>
-              <button type="button" className={chip(!isPreset && !isBlend)} onClick={() => { setBlendMode(false); setCompound(other || "Other"); }}>Other</button>
-            </div>
-            {isBlend && <p className="text-[11px] text-muted-foreground mt-1.5">Tap each part. Logged as {blendParts.length ? joinBlend(blendParts) : "…"}. Enter the total dose per injection.</p>}
-            {!isPreset && !isBlend && (
-              <input className={`${inputCls} mt-2`} placeholder="Name" value={other || (compoundValue === "Other" ? "" : compoundValue)}
-                onChange={e => { setOther(e.target.value); setCompound(e.target.value || "Other"); }} />
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs text-muted-foreground">
-              <span className="flex items-center justify-between">
-                Dose
-                <span className="flex gap-1">
-                  {(["mg", "mcg"] as const).map(u => (
-                    <button key={u} type="button" onClick={() => { setUnit(u); setMg(null); }}
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${unit === u ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{u}</button>
-                  ))}
-                </span>
-              </span>
-              <input className={`${inputCls} mt-1`} type="number" inputMode="decimal" step={unit === "mg" ? "0.05" : "1"} min="0" value={mgValue} onChange={e => setMg(e.target.value)} placeholder={unit === "mg" ? "e.g. 1" : "e.g. 250"} />
-            </label>
-            <label className="text-xs text-muted-foreground">
-              Time (blank = now)
-              <input className={`${inputCls} mt-1`} type="datetime-local" max={toLocalInput(Date.now())} value={when} onChange={e => setWhen(e.target.value)} />
-            </label>
-          </div>
-          <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">Injection site {doses.some(d => d.site) && <span className="normal-case tracking-normal">(rested longest is selected)</span>}</p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {usage.map(u => {
-                const on = siteValue === u.site;
-                return (
-                  <button key={u.site} type="button" onClick={() => setSite(u.site)}
-                    className={`rounded-xl border px-3 py-2 text-left transition-colors ${on ? "bg-primary text-primary-foreground border-primary" : "bg-muted/60 border-transparent"}`}>
-                    <span className="flex items-center justify-between text-xs font-medium">
-                      {SITE_LABEL[u.site]}
-                      {u.reactions > 0 && <span title="A reaction was logged after a dose here" className="h-2 w-2 rounded-full" style={{ background: "oklch(0.7 0.15 25)" }} />}
-                    </span>
-                    <span className={`block text-[10px] ${on ? "opacity-80" : "text-muted-foreground"}`}>
-                      {u.daysAgo === null ? "Not used yet" : u.daysAgo === 0 ? "Used today" : `${u.daysAgo} day${u.daysAgo === 1 ? "" : "s"} ago`}{u.count28 > 0 ? ` · ${u.count28}× in 28 d` : ""}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            <button type="button" className={`${chip(site === "none")} mt-1.5`} onClick={() => setSite(site === "none" ? null : "none")}>No site / not an injection</button>
-            {reuseNote && <p className="text-[11px] text-muted-foreground mt-1.5">{reuseNote}</p>}
-            {usage.some(u => u.reactions > 0) && <p className="text-[11px] text-muted-foreground mt-1">Red dot: a reaction was logged within 3 days of a dose here. If it persists, tell your doctor.</p>}
-          </div>
-          <input className={inputCls} placeholder="Note (optional): vial, batch, how it went" maxLength={500} value={notes} onChange={e => setNotes(e.target.value)} />
-          <Button className="w-full" onClick={submit} disabled={logDose.isPending}>
-            {logDose.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}Save dose
-          </Button>
-        </div>
       )}
 
       {latest && (

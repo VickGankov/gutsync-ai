@@ -820,13 +820,15 @@ export const appRouter = router({
       }),
 
     /** Send a test notification to this account's devices, at most once every 15 seconds. */
-    test: protectedProcedure.mutation(async ({ ctx }) => {
+    test: protectedProcedure.input(z.object({ resubscribed: z.boolean().optional() }).optional()).mutation(async ({ ctx, input }) => {
       if (!pushConfigured()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Reminders aren't set up on the server yet." });
       const last = testSentAt.get(ctx.user.id) ?? 0;
-      if (Date.now() - last < 15_000) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Wait a few seconds and try again." });
+      // One retry straight after the app re-registers this device is allowed without waiting.
+      if (!input?.resubscribed && Date.now() - last < 15_000) throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Wait a few seconds and try again." });
       testSentAt.set(ctx.user.id, Date.now());
+      const devices = (await getSubscriptions(ctx.user.id)).length;
       const delivered = await sendToUser(ctx.user.id, { title: "Triggerplate test", body: "Notifications are working on this device.", url: "/profile", tag: "test" }, 300);
-      return { delivered };
+      return { delivered, devices };
     }),
   }),
 

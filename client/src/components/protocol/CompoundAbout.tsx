@@ -8,6 +8,7 @@ import { getSymptomEmoji, getSymptomLabel } from "@/lib/store";
 import Disclosure from "@/components/Disclosure";
 import { infoFor, trackFor } from "@shared/compoundInfo";
 import { NEGATIVE_SYMPTOMS } from "@shared/dose";
+import type { Summary } from "@shared/compoundInfo";
 
 type SymptomType = Parameters<ReturnType<typeof trpc.symptoms.log.useMutation>["mutate"]>[0]["type"];
 
@@ -17,6 +18,20 @@ function List({ label, items }: { label: string; items: string[] }) {
     <div>
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-0.5">{label}</p>
       <p className="text-xs leading-snug">{items.join(" · ")}</p>
+    </div>
+  );
+}
+
+function SummaryBlock({ sm }: { sm: Summary }) {
+  return (
+    <div className="rounded-xl bg-muted/40 p-3 space-y-2">
+      <p className="text-sm font-medium">{sm.heading}</p>
+      <ul className="space-y-1.5">
+        {sm.items.map(p => (
+          <li key={p.label} className="text-xs leading-snug"><span className="font-medium">{p.label}.</span> {p.text}</li>
+        ))}
+      </ul>
+      <p className="text-[11px] text-muted-foreground leading-snug">{sm.note}</p>
     </div>
   );
 }
@@ -40,8 +55,9 @@ export default function CompoundAbout({ name }: { name: string }) {
   return (
     <Disclosure title={`About ${isBlend ? "this blend" : name}`} hint={isBlend ? `${parts.length} parts` : undefined} className="mt-2 border-t border-border/50">
       <div className="space-y-3">
+        {known.filter(i => i.summary).map(i => <SummaryBlock key={i.key} sm={i.summary!} />)}
         <p className="text-[11px] text-muted-foreground leading-snug">
-          Anecdotal reports only, and several of the most active posters are tied to vendors. Not proven and not medical advice. Talk to your doctor. Logs show timing, not cause.
+          {known.some(i => i.summary) ? "Everything below is anecdotal reports" : "Anecdotal reports only"}, and several of the most active posters are tied to vendors. Not proven and not medical advice. Talk to your doctor. Logs show timing, not cause.
         </p>
         {blend && (
           <div className="space-y-2">

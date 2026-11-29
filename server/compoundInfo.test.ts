@@ -69,3 +69,16 @@ describe("compound notes", () => {
     }
   });
 });
+
+describe("benefit summaries", () => {
+  it("keep a caution note, name no studies and carry no links", () => {
+    const withSummary = COMPOUND_INFO.filter(i => i.summary);
+    expect(withSummary.length).toBeGreaterThan(0);
+    for (const i of withSummary) {
+      const sm = i.summary!;
+      expect(sm.items.length).toBeGreaterThanOrEqual(6);
+      expect(sm.note.toLowerCase()).toMatch(/experimental|not approved/);
+      expect(JSON.stringify(sm)).not.toMatch(/https?:|TRIUMPH|NEJM|Lilly/i);
+    }
+  });
+});

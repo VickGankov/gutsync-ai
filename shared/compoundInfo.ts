@@ -5,6 +5,13 @@
 // Dose figures appear only inside these member notes, worded as what members report, never as advice.
 // Every entry keeps a source and a review date for maintenance (not shown). Re-check wording before changing anything here.
 
+/** A short, plain summary of what a compound is being studied for. No study names; figures kept to what published trials reported. */
+export interface Summary {
+  heading: string;
+  items: { label: string; text: string }[];
+  note: string;
+}
+
 export interface CompoundInfo {
   key: string;            // normalised name, see infoKey()
   name: string;
@@ -13,6 +20,7 @@ export interface CompoundInfo {
   sideEffects: string[];  // reported by users or in studies
   owner?: boolean;        // benefits/side effects are the owner's own text
   members?: string[];     // extra notes from Project Biohacked member reports (anecdotal)
+  summary?: Summary;      // quick summary of studied benefits, shown above the anecdotal notes
   track: string[];        // symptom types worth logging (keys of the symptoms enum)
   source: string;
   reviewed: string;       // yyyy-mm
@@ -36,6 +44,20 @@ export const COMPOUND_INFO: CompoundInfo[] = [
     benefits: ["Extreme appetite suppression (often described as completely silencing \"food noise\"), rapid initial weight loss, and potential lean muscle preservation when combined with high protein intake and resistance training."],
     sideEffects: ["Nausea, GI distress (cramping and alternating bouts of diarrhea and constipation), profound fatigue, and an elevated resting heart rate. A highly specific side effect heavily documented on Reddit is allodynia—a bizarre skin hypersensitivity that feels like a sunburn or intense cold radiating deep into the bones, typically emerging at doses above 3mg."],
     members: ["Many report big weight loss (one person lost 43 lb in about 3 months) and better appetite control", "Several mention less inflammation and gut or autoimmune relief", "Most common side effects are GI problems like stomach pain, diarrhea and nausea, then fatigue, with a few reports of heart-rate spikes", "Most start at 250–500 mcg and titrate slowly", "Some members worry supply could tighten"],
+    summary: {
+      heading: "What it's being studied for",
+      items: [
+        { label: "Weight and appetite", text: "Large average weight loss in late-stage trials, roughly a fifth to over a quarter of body weight at the highest doses, and less hunger and fewer cravings." },
+        { label: "Knee and joint pain", text: "In people with obesity and knee osteoarthritis, pain scores dropped a lot, though the placebo group improved too." },
+        { label: "Fatty liver", text: "Big drops in liver fat, with most people at the higher doses ending up in the normal range in a small early study." },
+        { label: "Blood sugar", text: "In people with type 2 diabetes, HbA1c fell by up to about 1.6 points, and trials also saw lower fasting glucose and insulin, a sign of less insulin resistance." },
+        { label: "Cholesterol and blood pressure", text: "At the highest dose in people with type 2 diabetes: triglycerides down about 40%, non-HDL cholesterol down about 20%, and systolic blood pressure down about 11 points." },
+        { label: "Inflammation", text: "hsCRP, a general inflammation marker, fell by more than half at the highest dose." },
+        { label: "Waist and body composition", text: "Waist circumference dropped about 17 cm at the highest dose, and a body-scan substudy showed large drops in fat mass. Muscle loss is a known risk with fast weight loss, so protein and lifting matter." },
+        { label: "Other areas under study", text: "Sleep apnea, chronic low back pain, and heart and kidney outcomes. Results are not in yet, so no benefit is shown there." },
+      ],
+      note: "Results come from trials run by the manufacturer, at doses built up over months under medical supervision, and benefits were bigger at higher doses. It is still experimental and not approved as of Nov 2026. These are averages, not promises, and most of the improvements are in markers rather than proven fewer heart attacks. Side effects are listed below.",
+    },
     track: ["less_food_noise", "fewer_cravings", "low_appetite", "nausea", "diarrhea", "constipation", "fatigue", "racing_heart", "skin_sensitivity", "injection_site_reaction"],
     source: "Eli Lilly TRIUMPH-2/3 announcement, Jul 2026; Jastreboff et al., NEJM 2023; user reports",
     reviewed: "2026-11",
