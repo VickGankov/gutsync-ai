@@ -1,6 +1,7 @@
 // Body tab: weight with a smoothed trend, honest pace, optional goal and ETA, and waist.
 // The big number is the trend, not today's scale reading, because one weigh-in is mostly water and food.
 
+import InfoSheet from "@/components/InfoSheet";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Ruler, Scale, Target, Trash2, TrendingDown, TrendingUp, Minus } from "lucide-react";
 import {
@@ -117,6 +118,7 @@ export default function WeightCard({ days, recentWeights, targets, tzOffsetMinut
       <div className="flex items-center gap-2 mb-3">
         <span className="tc-chip"><Scale className="w-4 h-4" style={{ color: INK }} /></span>
         <h2 className="text-sm font-semibold">Weight</h2>
+        <InfoSheet topic="weight" />
       </div>
 
       {latest ? (

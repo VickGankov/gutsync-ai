@@ -1,5 +1,6 @@
 // The user's own supplement list. A checklist only: the app does not recommend or judge anything here.
 
+import InfoSheet from "@/components/InfoSheet";
 import { useMemo, useState } from "react";
 import { Pill, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -60,6 +61,7 @@ export default function SupplementChecklist() {
       <div className="flex items-center gap-2 mb-1">
         <span className="tc-chip"><Pill className="w-4 h-4" style={{ color: "oklch(0.6 0.14 80)" }} /></span>
         <h2 className="text-sm font-semibold">Supplements</h2>
+        <InfoSheet topic="supplements" />
         {items.length > 0 && <span className="text-xs text-muted-foreground ml-auto">{takenIds.size} / {items.length} today</span>}
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">Tick what you took today. Doses show next to your blood work.</p>

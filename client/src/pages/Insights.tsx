@@ -1,6 +1,7 @@
 // Triggerplate — Insights Page
 // Triggers are found by counting (shared/triggers.ts). The AI only explains a pattern, on demand.
 
+import InfoSheet from "@/components/InfoSheet";
 import { motion } from "framer-motion";
 import { Sparkles, TrendingUp, AlertTriangle, Lightbulb, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
 import { useState, useMemo } from "react";
@@ -325,6 +326,7 @@ export default function Insights() {
             <div className="flex items-center gap-2 mb-4">
               <Sparkles className="w-4 h-4 text-primary" />
               <h2 className="text-lg">Possible Triggers</h2>
+              <InfoSheet topic="triggers" />
             </div>
             {triggers.length > 0 ? (
               <div className="space-y-3">

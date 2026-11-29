@@ -25,6 +25,8 @@ import SeverityBubble from "@/components/SeverityBubble";
 import TodayCard from "@/components/TodayCard";
 import WeeklySummaryCard from "@/components/WeeklySummaryCard";
 import FirstTriggerCard from "@/components/FirstTriggerCard";
+import InfoSheet from "@/components/InfoSheet";
+import GettingStarted from "@/components/GettingStarted";
 import InstallBanner from "@/components/InstallPrompt";
 import MealTile from "@/components/MealTile";
 import { REINTRO_GROUP_INFO, currentChallengeDay, type ReintroGroup } from "@shared/reintro";
@@ -383,7 +385,7 @@ export default function Home() {
         <motion.div variants={item} className="tc tc-meals rounded-2xl p-5 border  shadow-sm mb-4">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Gut Score · last 7 days</p>
+              <p className="flex items-center gap-2 text-xs text-muted-foreground uppercase tracking-wider font-medium">Gut Score · last 7 days <InfoSheet topic="gutscore" /></p>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-4xl font-display text-foreground">{score ?? "–"}</span>
                 {score !== null && <span className="text-sm text-muted-foreground">/100</span>}
@@ -426,6 +428,7 @@ export default function Home() {
         </motion.div>
 
         <motion.div variants={item}>
+          <GettingStarted />
           <FirstTriggerCard />
           <WeeklySummaryCard />
         </motion.div>

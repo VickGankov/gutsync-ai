@@ -1,6 +1,7 @@
 // Dose log card (Progress page): log a dose, see what's next, and see side effects by day since a dose.
 // Records what the user took and felt. It gives no dosing advice.
 
+import InfoSheet from "@/components/InfoSheet";
 import { TONE } from "@/lib/tones";
 import { useMemo, useState } from "react";
 import { Syringe, Plus, Loader2, Settings2, Zap, Pencil, Check } from "lucide-react";
@@ -150,6 +151,7 @@ export default function ProtocolCard() {
         <div className="flex items-center gap-2">
           <span className="tc-chip"><Syringe className="w-4 h-4" style={{ color: TONE.protocol.ink }} /></span>
           <h2 className="text-sm font-semibold">Dose log</h2>
+          <InfoSheet topic="protocol" />
         </div>
         <Button size="sm" variant={open ? "outline" : "default"} className="h-8 rounded-xl gap-1" onClick={() => setOpen(v => !v)}>
           <Plus className="w-3.5 h-3.5" /> {open ? "Close" : "Log dose"}

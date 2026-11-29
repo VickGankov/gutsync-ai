@@ -217,3 +217,4 @@ This file is the durable context for future Cursor chats in this workspace.
 - Dark: coral/sand/amber/red shades are CSS vars with dark overrides in .dark (fixes sensitivity badges, alert boxes, warning notes).
 - Landing/sign-up screenshots (client/public/landing/{scan,today,triggers,weight}.webp) regenerated Nov 25 in the lime theme (light) with sample user Sam; harness in /home/claude/work/land_shots.py. Regenerate after big visual changes.
 - Brand mark: tiny non-tappable 'TRIGGERPLATE' under the bottom nav (BottomNav.tsx) so screenshots carry the name; hidden wherever the nav is hidden.
+- Help: client/src/lib/help.ts (static copy, no compound names; test in server/help.test.ts) + InfoSheet (i) on Protocol, Weight, Supplements, Triggers, Gut score. GettingStarted checklist on Home ticks from data, dismiss stored in localStorage key tp-getting-started-dismissed.
