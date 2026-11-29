@@ -11,7 +11,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import { friendlyPlanError } from "@shared/plans";
-import PremiumHint from "@/components/PremiumHint";
+import Locked, { usePaywallLocked } from "@/components/Locked";
 import {
   REINTRO_GROUPS,
   REINTRO_GROUP_INFO,
@@ -73,6 +73,9 @@ export default function Reintro() {
   const challenges = listQuery.data ?? [];
   const active = challenges.find(c => c.status === "active");
   const completed = challenges.filter(c => c.status === "completed");
+  // The first test is free; starting another needs Premium once the paywall is on.
+  const { locked: paywalled } = usePaywallLocked();
+  const startLocked = paywalled && challenges.length > 0 && !active;
 
   // Latest completed result per group = the tolerance map.
   const latestByGroup = useMemo(() => {
@@ -97,6 +100,7 @@ export default function Reintro() {
     : 0;
 
   const openSetup = (group: ReintroGroup) => {
+    if (startLocked) return;
     const info = REINTRO_GROUP_INFO[group];
     setPicking(group);
     setSetup({ testFood: info.testFood, doses: [...info.doses] as [string, string, string] });
@@ -279,7 +283,6 @@ export default function Reintro() {
         </Link>
         <h1 className="text-2xl tracking-tight flex items-center gap-2"><FlaskConical className="w-6 h-6 text-primary" /> Reintroduction</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Test one FODMAP group at a time to learn what you actually tolerate.</p>
-        <PremiumHint className="mt-2">Your first test is free. More tests are part of Premium</PremiumHint>
       </motion.div>
 
       {activeView}
@@ -337,6 +340,7 @@ export default function Reintro() {
             </button>
           )}
         </div>
+        <Locked active={startLocked} className="-m-1 p-1" title="Upgrade to keep testing" sub="Your first test was free. More tests are part of Premium.">
         <div className="space-y-2">
           {REINTRO_GROUPS.map(g => {
             const info = REINTRO_GROUP_INFO[g];
@@ -368,6 +372,7 @@ export default function Reintro() {
             );
           })}
         </div>
+        </Locked>
         {completed.some(c => c.lowConfidence) && (
           <p className="text-[11px] text-muted-foreground mt-2">* Stress, poor sleep or a skipped amount during the test — consider retesting.</p>
         )}

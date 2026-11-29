@@ -14,7 +14,7 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-const KEY = "theme";
+const KEY = "tp-theme"; // new key: an older saved "light" or "auto" no longer overrides the dark default
 
 function readPreference(): ThemePreference {
   try {

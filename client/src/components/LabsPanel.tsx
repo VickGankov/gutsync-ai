@@ -7,7 +7,7 @@ import Disclosure from "@/components/Disclosure";
 import MarkerPicker, { type MarkerOption } from "@/components/MarkerPicker";
 import { toast } from "sonner";
 import { friendlyPlanError } from "@shared/plans";
-import PremiumHint from "@/components/PremiumHint";
+import Locked from "@/components/Locked";
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, ReferenceArea, ReferenceLine } from "recharts";
 import { trpc } from "@/lib/trpc";
 import { prepareImageForUpload } from "@/lib/image";
@@ -152,13 +152,13 @@ export default function LabsPanel() {
   const bandLo = Math.max(latest?.refLow ?? dMin, dMin), bandHi = Math.min(latest?.refHigh ?? dMax, dMax);
 
   return (
-    <section className="tc tc-labs border rounded-2xl p-4 mb-4">
+    <Locked className="mb-4" sub="Blood work tracking is part of Premium.">
+    <section className="tc tc-labs border rounded-2xl p-4">
       <div className="flex items-center gap-2 mb-1">
         <span className="tc-chip"><FlaskConical className="w-4 h-4" style={{ color: "oklch(0.55 0.13 265)" }} /></span>
         <h2 className="text-sm font-semibold">Blood work</h2>
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">Timing only, not medical advice. Ranges are the ones on your own report.</p>
-      <PremiumHint className="mb-3">Blood work tracking is part of Premium</PremiumHint>
 
       <div className="flex gap-2 mb-3">
         <button type="button" onClick={() => setEntryOpen(true)} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl border border-border py-2.5 text-sm font-medium">
@@ -257,5 +257,6 @@ export default function LabsPanel() {
       )}
       {draft && <LabImportSheet key={JSON.stringify(draft.rows.length) + (draft.collectedOn ?? "")} draft={draft} onClose={() => setDraft(null)} />}
     </section>
+    </Locked>
   );
 }
