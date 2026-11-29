@@ -15,6 +15,11 @@ const LEICESTER: Source = { label: "University Hospitals of Leicester NHS: Keepi
 const MONASH_LABELS: Source = { label: "Monash FODMAP: Label reading, how to spot the FODMAPs", url: "https://monashfodmap.com/blog/label-reading/" };
 const DVD_REINTRO: Source = { label: "Diet vs Disease: FODMAP reintroduction plan and challenge phase", url: "https://www.dietvsdisease.org/fodmap-reintroduction-challenge-plan/" };
 
+const NHS_DIAGNOSIS: Source = { label: "NHS: Getting diagnosed with IBS", url: "https://www.nhs.uk/conditions/irritable-bowel-syndrome-ibs/getting-diagnosed" };
+const NHS_IBS: Source = { label: "NHS: Irritable bowel syndrome (IBS)", url: "https://www.nhs.uk/conditions/ibs" };
+const IFFGD_HCP: Source = { label: "IFFGD: Working with your healthcare provider", url: "https://iffgd.org/?p=23484" };
+const ROYAL_FREE: Source = { label: "Royal Free London NHS: Gastroenterology dietitian referral, preparing for your appointment", url: "https://royalfree.nhs.uk/patients-and-visitors/patient-information-leaflets/gastroenterology-dietitian-referral" };
+
 export const POSTS: Post[] = [
   {
     slug: "how-to-find-your-food-triggers",
@@ -181,6 +186,38 @@ export const POSTS: Post[] = [
 
 <h2>Tracking what you can't see</h2>
 <p>Triggerplate reads ingredient lists from a label photo or a product database where it can, and flags garlic and onion powders, inulin and similar ingredients. When it has only a front-of-pack guess, it says so, because an estimate is not a label. <a href="/auth">Try it free</a>.</p>`,
+  },
+  {
+    slug: "prepare-for-a-doctor-appointment-digestive-symptoms",
+    title: "How to Prepare for a Doctor Appointment About Digestive Symptoms",
+    description: "What to write down and bring so you don't go blank: your symptoms, timing, what you ate, and one clear question. Based on NHS and gastroenterology patient guidance.",
+    published: "2026-11-29",
+    sources: [NHS_DIAGNOSIS, IFFGD_HCP, ROYAL_FREE, NHS_IBS],
+    body: `
+<p>Most people who have had digestive symptoms for months still struggle to describe them in the room. The details live in your head, and under pressure they come out as "it's been not great." A little preparation fixes that.</p>
+
+<h2>1. Write down the details beforehand</h2>
+<p>The NHS says that before your appointment, <strong>it might help to write down details of your symptoms</strong> to help you remember them. It lists the questions a GP is likely to ask: what symptoms you have, whether they come and go, how often you get them, when you get them (for example, after eating certain foods) and how long you've had them.</p>
+
+<h2>2. Bring a symptom diary if you have one</h2>
+<p>A patient-advocacy guide from the International Foundation for Gastrointestinal Disorders (IFFGD) says that keeping a symptom diary to identify patterns may help. It suggests considering diet, outside influences and stress around the times your symptoms are worst.</p>
+
+<h2>3. For a dietitian, add the food and bowel details</h2>
+<p>A hospital dietitian-referral page lists what helps at that kind of appointment: your bowel habits (frequency, consistency, colour and urgency) and other symptoms, and a detailed picture of what you normally eat and drink, including <strong>timing, quantity and which foods you suspect</strong>. It provides a 3-day food diary for this.</p>
+
+<h2>4. Bring test results, and a friend if it helps</h2>
+<p>The IFFGD guide suggests bringing any earlier test results, and notes that a friend or relative can take notes so you can concentrate on the conversation.</p>
+
+<h2>5. Write your one question down</h2>
+<p>Pick the one thing you most want answered, and say your main concern in your own words. Having it on paper means you don't leave without asking it.</p>
+
+<h2>When not to wait</h2>
+<p>The NHS advises seeing a GP if you think you might have IBS and have had symptoms for more than 4 weeks, or if you need to avoid lots of different foods to control your symptoms. A diary supports that visit; it doesn't replace it.</p>
+
+<div class="callout"><strong>Some symptoms need prompt attention, not more logging.</strong> See a clinician promptly if you have blood in your stool, unexplained weight loss, persistent vomiting, trouble swallowing, or symptoms that wake you at night.</div>
+
+<h2>A one-page summary from what you've logged</h2>
+<p>Triggerplate keeps your meals and symptoms in one place and can turn them into a one-page summary to bring along (part of Premium). It shows counts, not conclusions, because interpreting them is your clinician's job. <a href="/auth">Try it free</a>.</p>`,
   },
 ];
 
