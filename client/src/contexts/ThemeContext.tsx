@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-/** What the person picked. "system" follows the phone/computer setting. */
-export type ThemePreference = "light" | "dark" | "system";
+/** What the person picked. Dark is the default. */
+export type ThemePreference = "light" | "dark";
 type Theme = "light" | "dark";
 
 interface ThemeContextType {
@@ -19,26 +19,16 @@ const KEY = "theme";
 function readPreference(): ThemePreference {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === "light" || v === "dark" || v === "system") return v;
+    if (v === "light") return "light";
   } catch { /* storage can be blocked */ }
-  return "system";
+  return "dark"; // default, and what anyone who had "Auto" saved now gets
 }
-const systemDark = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-const resolve = (p: ThemePreference): Theme => (p === "system" ? (systemDark() ? "dark" : "light") : p);
 
 export function ThemeProvider({ children }: { children: React.ReactNode; defaultTheme?: Theme; switchable?: boolean }) {
   const [preference, setPref] = useState<ThemePreference>(readPreference);
-  const [theme, setTheme] = useState<Theme>(() => resolve(readPreference()));
+  const [theme, setTheme] = useState<Theme>(readPreference);
 
-  // Follow the device while the preference is "system".
-  useEffect(() => {
-    setTheme(resolve(preference));
-    if (preference !== "system") return;
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const on = () => setTheme(mq.matches ? "dark" : "light");
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [preference]);
+  useEffect(() => { setTheme(preference); }, [preference]);
 
   useEffect(() => {
     const root = document.documentElement;

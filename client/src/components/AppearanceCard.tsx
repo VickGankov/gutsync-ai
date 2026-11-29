@@ -1,10 +1,9 @@
-import { Moon, Sun, Smartphone } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useTheme, type ThemePreference } from "@/contexts/ThemeContext";
 
 const OPTIONS: { id: ThemePreference; label: string; Icon: typeof Sun }[] = [
   { id: "light", label: "Light", Icon: Sun },
   { id: "dark", label: "Dark", Icon: Moon },
-  { id: "system", label: "Auto", Icon: Smartphone },
 ];
 
 export default function AppearanceCard() {
@@ -14,7 +13,7 @@ export default function AppearanceCard() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold">Appearance</p>
-          <p className="text-xs text-muted-foreground">Auto follows your phone's setting.</p>
+          <p className="text-xs text-muted-foreground">Dark is the default.</p>
         </div>
         <div role="radiogroup" aria-label="Appearance" className="flex gap-1 rounded-full border border-border bg-background p-1">
           {OPTIONS.map(({ id, label, Icon }) => {
