@@ -14,7 +14,7 @@ export const ENV = {
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
   stripePriceMonthly: process.env.STRIPE_PRICE_MONTHLY ?? "",
   stripePriceAnnual: process.env.STRIPE_PRICE_ANNUAL ?? "",
-  paywallEnabled: process.env.PAYWALL_ENABLED === "true",
+  paywallEnabled: /^(true|1|yes|on)$/i.test((process.env.PAYWALL_ENABLED ?? "").trim().replace(/^["']|["']$/g, "")),
   ownerOpenId: process.env.OWNER_OPEN_ID ?? "",
   isProduction: process.env.NODE_ENV === "production",
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
