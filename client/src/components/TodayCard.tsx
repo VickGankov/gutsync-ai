@@ -21,6 +21,16 @@ export function writeFiberPref(on: boolean) {
   try { localStorage.setItem(FIBER_PREF_KEY, on ? "1" : "0"); } catch { /* storage unavailable: preference just won't persist */ }
 }
 
+/** Protein and water tiles are on by default; users can hide them from Profile → Today card. */
+export type TodayTile = "protein" | "water";
+const tileKey = (t: TodayTile) => `gutsync_today_${t}`;
+export function readTilePref(t: TodayTile) {
+  try { return localStorage.getItem(tileKey(t)) !== "0"; } catch { return true; }
+}
+export function writeTilePref(t: TodayTile, on: boolean) {
+  try { localStorage.setItem(tileKey(t), on ? "1" : "0"); } catch { /* storage unavailable: preference just won't persist */ }
+}
+
 interface Props {
   meals: Array<{ loggedAt: number }>;
   symptoms: Array<{ type: string; severity: number; loggedAt: number }>;
@@ -63,11 +73,13 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
 
   const supps = useSupplements();
   const showFiber = useMemo(() => readFiberPref(), []);
+  const showProtein = useMemo(() => readTilePref("protein"), []);
+  const showWater = useMemo(() => readTilePref("water"), []);
   const fiberG = fitness.data?.fiber.todayG ?? null;
 
   const s = summarizeToday({
     now, startOfDay, hour: d.getHours(), meals, symptoms,
-    proteinG, proteinTargetG: proteinTarget, reintroCheckInPending,
+    proteinG: showProtein ? proteinG : null, proteinTargetG: showProtein ? proteinTarget : null, reintroCheckInPending,
   });
 
   const lastMealText = s.lastMealAt && now - s.lastMealAt < 48 * 3_600_000 ? `Last meal ${formatTimeAgo(s.lastMealAt).toLowerCase()}.` : "";
@@ -104,7 +116,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
       <div className="grid grid-cols-2 gap-2 mt-4 relative">
         <Tile href="/log?tab=food" icon={<UtensilsCrossed className="w-3 h-3" />} tone={TONE.meals} label="Meals" value={String(s.mealsToday)} />
         <Tile href="/log?tab=symptoms" icon={<Activity className="w-3 h-3" />} tone={TONE.symptoms} label="Symptoms" value={String(s.symptomsToday)} />
-        <Tile
+        {showProtein && <Tile
           href="/progress?tab=nutrition"
           icon={<Dumbbell className="w-3 h-3" />}
           tone={TONE.protein}
@@ -112,8 +124,8 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
           unit="g"
           value={proteinG === null ? "–" : proteinTarget ? `${proteinG} / ${proteinTarget}` : `${proteinG}`}
           progress={proteinG !== null && proteinTarget ? proteinG / proteinTarget : undefined}
-        />
-        <Tile
+        />}
+        {showWater && <Tile
           href="/progress?tab=nutrition"
           icon={<Droplets className="w-3 h-3" />}
           tone={TONE.water}
@@ -121,7 +133,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
           unit="gal"
           value={waterMl === null ? "–" : waterTargetMl ? `${formatGal(waterMl)} / ${formatGalTarget(waterTargetMl)}` : formatGal(waterMl)}
           progress={waterMl !== null && waterTargetMl ? waterMl / waterTargetMl : undefined}
-        />
+        />}
         {showFiber && (
           <Tile
             href="/progress?tab=nutrition"

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import RemindersCard from "@/components/RemindersCard";
 import AppearanceCard from "@/components/AppearanceCard";
+import TodayCardPrefs from "@/components/TodayCardPrefs";
 import DietaryProfile from "@/components/DietaryProfile";
 import FounderCard from "@/components/FounderCard";
 import BillingCard from "@/components/BillingCard";
@@ -165,6 +166,7 @@ export default function Profile() {
       {/* Reminders */}
       <motion.div variants={item}>
         <AppearanceCard />
+        <TodayCardPrefs />
         <RemindersCard />
       </motion.div>
 
