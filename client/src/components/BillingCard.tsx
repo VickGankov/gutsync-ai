@@ -65,7 +65,7 @@ export default function BillingCard() {
         <Sparkles className="w-5 h-5 text-primary shrink-0" />
         <div className="flex-1">
           <p className="text-sm font-semibold">Go Premium</p>
-          <p className="text-xs text-muted-foreground">$10/month or $99/year. Labs, protocol, 50 scans a day.</p>
+          <p className="text-xs text-muted-foreground">$9.99/month or $99/year. Labs, protocol, 50 scans a day.</p>
         </div>
         <button onClick={() => setOpen(true)} className="text-xs font-semibold text-primary-foreground bg-primary px-3 py-1.5 rounded-full">
           Upgrade

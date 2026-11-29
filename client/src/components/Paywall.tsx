@@ -26,7 +26,7 @@ const PREMIUM_FEATURES = [
 
 const PRICES = {
   year: { label: "Annual", price: "$99", note: "$8.25/mo, billed yearly", badge: "Best value · save 17%" },
-  month: { label: "Monthly", price: "$10", note: "Cancel anytime", badge: null },
+  month: { label: "Monthly", price: "$9.99", note: "Cancel anytime", badge: null },
 } as const;
 
 export default function Paywall({ isOpen, onClose, scansUsed, dailyLimit }: PaywallProps) {
@@ -43,7 +43,7 @@ export default function Paywall({ isOpen, onClose, scansUsed, dailyLimit }: Payw
       {isOpen && (
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 backdrop-blur-sm"
           onClick={(e) => e.target === e.currentTarget && onClose()}
         >
           <motion.div
@@ -66,11 +66,11 @@ export default function Paywall({ isOpen, onClose, scansUsed, dailyLimit }: Payw
               )}
             </div>
 
-            <div className="px-6 pb-6 space-y-4 max-h-[70vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-2 py-2">
+            <div className="px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="space-y-2.5 pt-4 pb-1">
                 {PREMIUM_FEATURES.map(({ icon: Icon, label }) => (
-                  <div key={label} className="flex items-center gap-2 text-sm">
-                    <div className="w-6 h-6 rounded-full bg-volt/50 flex items-center justify-center shrink-0">
+                  <div key={label} className="flex items-center gap-3 text-sm">
+                    <div className="w-7 h-7 rounded-full bg-volt/50 flex items-center justify-center shrink-0">
                       <Icon className="w-3.5 h-3.5 text-primary" />
                     </div>
                     <span className="text-foreground/80 leading-tight">{label}</span>

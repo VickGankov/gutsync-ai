@@ -2,9 +2,7 @@
 // Wired to real auth
 
 import { useEffect, useRef, useState } from "react";
-import RemindersCard from "@/components/RemindersCard";
 import AppearanceCard from "@/components/AppearanceCard";
-import DietaryProfile from "@/components/DietaryProfile";
 import FounderCard from "@/components/FounderCard";
 import BillingCard from "@/components/BillingCard";
 import AboutYou from "@/components/AboutYou";
@@ -157,13 +155,11 @@ export default function Profile() {
         <FounderCard />
         <BillingCard />
         <AboutYou />
-        <DietaryProfile />
       </motion.div>
 
       {/* Reminders */}
       <motion.div variants={item}>
         <AppearanceCard />
-        <RemindersCard />
       </motion.div>
 
       {/* Add to home screen */}

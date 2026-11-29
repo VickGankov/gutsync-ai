@@ -62,7 +62,7 @@ export function landingPage(): string {
 <h2>Pricing</h2>
 <div class="cards">
 <div class="card"><h3>Free</h3><p class="price">$0</p><p>Meal and symptom logging, trigger spotting, 5 scans a day.</p></div>
-<div class="card"><h3>Premium</h3><p class="price">$10<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, the doctor report, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
+<div class="card"><h3>Premium</h3><p class="price">$9.99<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, the doctor report, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
 </div>
 </section>
 
@@ -94,7 +94,7 @@ export function landingPage(): string {
         operatingSystem: "Web", url: siteUrl() + "/",
         offers: [
           { "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" },
-          { "@type": "Offer", price: "10", priceCurrency: "USD", name: "Premium monthly" },
+          { "@type": "Offer", price: "9.99", priceCurrency: "USD", name: "Premium monthly" },
           { "@type": "Offer", price: "99", priceCurrency: "USD", name: "Premium annual" },
         ],
       },
