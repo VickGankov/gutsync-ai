@@ -10,7 +10,7 @@ import ProtocolCard from "@/components/ProtocolCard";
 import SupplementChecklist from "@/components/SupplementChecklist";
 import LabsPanel from "@/components/LabsPanel";
 import Disclosure from "@/components/Disclosure";
-import { readFiberPref, writeFiberPref } from "@/components/TodayCard";
+import TodayCardPrefs from "@/components/TodayCardPrefs";
 import WeightCard from "@/components/body/WeightCard";
 import BodyInsights from "@/components/body/BodyInsights";
 import { TONE } from "@/lib/tones";
@@ -116,7 +116,6 @@ export default function Progress() {
   });
 
   const [customProtein, setCustomProtein] = useState("");
-  const [fiberOnToday, setFiberOnToday] = useState(() => readFiberPref());
   const [lift, setLift] = useState({ exercise: "", weightLb: "", reps: "", sets: "" });
   const [showTargets, setShowTargets] = useState(false);
   const [tab, setTabState] = useState<TabId>(() => readTab());
@@ -319,14 +318,6 @@ export default function Progress() {
         )}
         <Disclosure title="About this estimate" className="mt-1 border-t border-border/60">
           <p className="text-[11px] text-muted-foreground">A rough AI estimate from photos and typed meals. Packaged items with no fiber data aren't counted, so the real number is likely higher.</p>
-          <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={fiberOnToday}
-              onChange={e => { setFiberOnToday(e.target.checked); writeFiberPref(e.target.checked); }}
-            />
-            Show fiber on the Today card
-          </label>
         </Disclosure>
       </Card>
 
@@ -347,6 +338,8 @@ export default function Progress() {
           </ResponsiveContainer>
         </div>
       </Card>
+
+      <motion.div variants={item}><TodayCardPrefs /></motion.div>
 
       </>)}
 

@@ -39,7 +39,7 @@ export function useSupplements() {
   };
 }
 
-export default function SupplementChecklist() {
+export default function SupplementChecklist({ embedded = false }: { embedded?: boolean } = {}) {
   const utils = trpc.useUtils();
   const { items, takenIds, toggle, dateKey } = useSupplements();
   const [name, setName] = useState("");
@@ -57,14 +57,14 @@ export default function SupplementChecklist() {
   const remove = trpc.supplement.remove.useMutation({ onSuccess: () => utils.supplement.list.invalidate() });
 
   return (
-    <section id="supplements" className="tc tc-fiber border rounded-2xl p-4 mb-4">
-      <div className="flex items-center gap-2 mb-1">
+    <section id={embedded ? undefined : "supplements"} className={embedded ? "" : "tc tc-fiber border rounded-2xl p-4 mb-4"}>
+      {!embedded && <div className="flex items-center gap-2 mb-1">
         <span className="tc-chip"><Pill className="w-4 h-4" style={{ color: "oklch(0.6 0.14 80)" }} /></span>
         <h2 className="text-sm font-semibold">Supplements</h2>
         <InfoSheet topic="supplements" />
         {items.length > 0 && <span className="text-xs text-muted-foreground ml-auto">{takenIds.size} / {items.length} today</span>}
-      </div>
-      <p className="text-[11px] text-muted-foreground mb-3">Tick what you took today. Doses show next to your blood work.</p>
+      </div>}
+      {!embedded && <p className="text-[11px] text-muted-foreground mb-3">Tick what you took today. Doses show next to your blood work.</p>}
 
       {items.length === 0 ? (
         <p className="text-xs text-muted-foreground mb-3">Add what you take, like magnesium or creatine.</p>

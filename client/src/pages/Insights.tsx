@@ -1,6 +1,7 @@
 // Triggerplate — Insights Page
 // Triggers are found by counting (shared/triggers.ts). The AI only explains a pattern, on demand.
 
+import DoctorReportCard from "@/components/DoctorReportCard";
 import InfoSheet from "@/components/InfoSheet";
 import { motion } from "framer-motion";
 import { Sparkles, TrendingUp, AlertTriangle, Lightbulb, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
@@ -492,6 +493,8 @@ export default function Insights() {
               </p>
             </motion.div>
           )}
+
+          <motion.div variants={item}><DoctorReportCard /></motion.div>
         </>
       )}
     </motion.div>

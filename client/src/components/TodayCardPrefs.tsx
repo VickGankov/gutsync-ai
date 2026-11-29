@@ -12,7 +12,7 @@ export default function TodayCardPrefs() {
   return (
     <div className="tc tc-warm rounded-2xl border shadow-sm p-5 mb-5">
       <p className="text-sm font-semibold">Today card</p>
-      <p className="text-xs text-muted-foreground mb-3">Choose what shows on your Home card. Meals and symptoms always show.</p>
+      <p className="text-xs text-muted-foreground mb-3">Choose what shows on the Today card on Home. Meals and symptoms always show.</p>
       <div className="space-y-2">
         {ROWS.map(r => {
           const on = state[r.id];

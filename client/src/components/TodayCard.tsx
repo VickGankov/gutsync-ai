@@ -1,6 +1,6 @@
 // Home "Today" card: a live summary of the day plus the single most useful next action.
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { Activity, ArrowRight, Check, Droplets, Dumbbell, UtensilsCrossed } from "lucide-react";
@@ -8,7 +8,8 @@ import { trpc } from "@/lib/trpc";
 import { formatTimeAgo, getSymptomLabel } from "@/lib/store";
 import { summarizeToday } from "@shared/today";
 import { formatGal, formatGalTarget } from "@/lib/units";
-import { useSupplements } from "@/components/SupplementChecklist";
+import SupplementChecklist, { useSupplements } from "@/components/SupplementChecklist";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { TONE as T } from "@/lib/tones";
 
 /** Reference used only for the optional Today fiber bar; not advice. */
@@ -72,6 +73,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
   const waterTargetMl = fitness.data?.targets.waterTargetMl ?? null;
 
   const supps = useSupplements();
+  const [editSupps, setEditSupps] = useState(false);
   const showFiber = useMemo(() => readFiberPref(), []);
   const showProtein = useMemo(() => readTilePref("protein"), []);
   const showWater = useMemo(() => readTilePref("water"), []);
@@ -147,9 +149,27 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
         )}
       </div>
 
+      <Sheet open={editSupps} onOpenChange={setEditSupps}>
+        <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-3xl px-5 pb-8 text-foreground">
+          <SheetHeader className="px-0">
+            <SheetTitle className="font-serif">Your supplements</SheetTitle>
+            <SheetDescription>Add, change a dose, or remove. Tick what you took today.</SheetDescription>
+          </SheetHeader>
+          <SupplementChecklist embedded />
+        </SheetContent>
+      </Sheet>
+
+      {supps.items.length === 0 && !supps.isLoading && (
+        <button type="button" onClick={() => setEditSupps(true)} className="mt-2.5 relative text-xs font-medium text-white/70 underline underline-offset-4 decoration-white/30">
+          + Add a supplement
+        </button>
+      )}
       {supps.items.length > 0 && (
         <div className="mt-2.5 relative">
-          <p className="text-[10px] uppercase tracking-wide font-medium text-white/60 mb-1.5">Supplements · {supps.takenIds.size}/{supps.items.length}</p>
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[10px] uppercase tracking-wide font-medium text-white/60">Supplements · {supps.takenIds.size}/{supps.items.length}</p>
+            <button type="button" onClick={() => setEditSupps(true)} className="rounded-full border border-white/20 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/80 active:scale-95">Edit</button>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {supps.items.map(i => {
               const on = supps.takenIds.has(i.id);
