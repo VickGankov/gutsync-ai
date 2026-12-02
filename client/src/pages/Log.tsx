@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { attributeSymptoms, formatGap } from "@shared/timeline";
+import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "@shared/customSymptom";
 import { dosesBefore, fmtMg, intervalsByCompound } from "@shared/dose";
 import { Plus, Loader2, Leaf, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import MealTile from "@/components/MealTile";
 import type { FoodItem } from "@/lib/store";
 import { getSymptomEmoji, getSymptomLabel, formatTimeAgo } from "@/lib/store";
 
-type SymptomType = "bloating" | "abdominal_pain" | "gas" | "nausea" | "fatigue" | "headache" | "diarrhea" | "constipation" | "acid_reflux" | "vomiting" | "low_appetite" | "energy_boost" | "better_digestion" | "improved_mood" | "better_sleep" | "clearer_skin" | "reduced_brain_fog" | "injection_site_reaction" | "dizziness" | "racing_heart" | "flushing" | "water_retention" | "joint_pain" | "less_food_noise" | "fewer_cravings" | "better_recovery" | "skin_sensitivity" | "poor_sleep" | "jitteriness";
+type SymptomType = "bloating" | "abdominal_pain" | "gas" | "nausea" | "fatigue" | "headache" | "diarrhea" | "constipation" | "acid_reflux" | "vomiting" | "low_appetite" | "energy_boost" | "better_digestion" | "improved_mood" | "better_sleep" | "clearer_skin" | "reduced_brain_fog" | "injection_site_reaction" | "dizziness" | "racing_heart" | "flushing" | "water_retention" | "joint_pain" | "less_food_noise" | "fewer_cravings" | "better_recovery" | "skin_sensitivity" | "poor_sleep" | "jitteriness" | "other_symptom" | "other_positive";
 
 const NEGATIVE_SYMPTOMS: { type: SymptomType; emoji: string; label: string }[] = [
   { type: 'bloating', emoji: '🫧', label: 'Bloating' },
@@ -42,6 +43,7 @@ const NEGATIVE_SYMPTOMS: { type: SymptomType; emoji: string; label: string }[] =
   { type: 'skin_sensitivity', emoji: '🌡️', label: 'Skin Sensitivity' },
   { type: 'poor_sleep', emoji: '🥱', label: 'Poor Sleep' },
   { type: 'jitteriness', emoji: '🫨', label: 'Jitteriness' },
+  { type: 'other_symptom', emoji: '✏️', label: 'Other' },
 ];
 
 const POSITIVE_OUTCOMES: { type: SymptomType; emoji: string; label: string }[] = [
@@ -54,6 +56,7 @@ const POSITIVE_OUTCOMES: { type: SymptomType; emoji: string; label: string }[] =
   { type: 'less_food_noise', emoji: '🔇', label: 'Less Food Noise' },
   { type: 'fewer_cravings', emoji: '🍃', label: 'Fewer Cravings' },
   { type: 'better_recovery', emoji: '💪', label: 'Better Recovery' },
+  { type: 'other_positive', emoji: '➕', label: 'Other' },
 ];
 
 const container = {
@@ -67,7 +70,7 @@ const item = {
 
 type Entry =
   | { kind: "meal"; at: number; meal: { id: number; photoUrl: string | null; mealType: "breakfast" | "lunch" | "dinner" | "snack"; foods: FoodItem[]; loggedAt: number; notes: string | null } }
-  | { kind: "symptom"; at: number; symptom: { id: number; type: string; severity: number; loggedAt: number } };
+  | { kind: "symptom"; at: number; symptom: { id: number; type: string; customLabel?: string | null; severity: number; loggedAt: number } };
 
 /** Newest first, grouped under Today / Yesterday / weekday headings. */
 function groupTimeline(entries: Entry[]): Array<[string, Entry[]]> {
@@ -99,7 +102,7 @@ function readTab(search: string): Tab {
 }
 
 /** Symptom chip under a meal. Bigger and warmer the more severe it was, so the strip isn't uniform. */
-function FollowUpChip({ type, severity, afterMs, positive }: { type: string; severity: number; afterMs: number; positive: boolean }) {
+function FollowUpChip({ type, customLabel, severity, afterMs, positive }: { type: string; customLabel?: string | null; severity: number; afterMs: number; positive: boolean }) {
   const size = positive || severity <= 2 ? "text-[10px] px-2 py-0.5" : severity === 3 ? "text-[11px] px-2.5 py-1" : "text-xs px-3 py-1.5 font-medium";
   const tone = positive ? "bg-sage-light/50 text-sage-dark"
     : severity <= 2 ? "bg-muted text-muted-foreground"
@@ -108,7 +111,7 @@ function FollowUpChip({ type, severity, afterMs, positive }: { type: string; sev
   return (
     <span className={`inline-flex items-center gap-1 rounded-full ${size} ${tone}`}>
       <span>{getSymptomEmoji(type)}</span>
-      <span>{getSymptomLabel(type)}{!positive && ` ${severity}/5`}</span>
+      <span>{getSymptomLabel(type, customLabel)}{!positive && ` ${severity}/5`}</span>
       <span className="opacity-60">· {formatGap(afterMs, "later")}</span>
     </span>
   );
@@ -135,6 +138,7 @@ export default function Log() {
   const [logMode, setLogMode] = useState<'negative' | 'positive'>('negative');
   const [selectedType, setSelectedType] = useState<SymptomType | null>(null);
   const [severity, setSeverity] = useState(3);
+  const [customLabel, setCustomLabel] = useState("");
 
   const symptomsQuery = trpc.symptoms.list.useQuery({ limit: 50 }, { enabled: isAuthenticated });
   const mealsQuery = trpc.meals.list.useQuery({ limit: 30 }, { enabled: isAuthenticated });
@@ -149,6 +153,19 @@ export default function Log() {
   });
 
   const symptoms = symptomsQuery.data ?? [];
+  // Names this person has used before for the "Other" tile of the current mode, newest first.
+  const usedLabels = (() => {
+    const want = logMode === 'negative' ? 'other_symptom' : 'other_positive';
+    const seen = new Set<string>(); const out: string[] = [];
+    for (const sy of symptoms) {
+      if (sy.type !== want || !sy.customLabel) continue;
+      const k = sy.customLabel.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k); out.push(sy.customLabel);
+      if (out.length >= 4) break;
+    }
+    return out;
+  })();
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = symptoms.find(s => s.id === editingId) ?? null;
   const utils = trpc.useUtils();
@@ -180,11 +197,12 @@ export default function Log() {
 
   const handleLogSymptom = () => {
     if (!selectedType) return;
+    if (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel)) return;
     logSymptom.mutate(
-      { type: selectedType, severity, source: "manual" },
+      { type: selectedType, severity, source: "manual", ...(isCustomSymptomType(selectedType) ? { customLabel: cleanCustomLabel(customLabel) ?? undefined } : {}) },
       {
         onSuccess: () => {
-          const label = getSymptomLabel(selectedType);
+          const label = getSymptomLabel(selectedType, cleanCustomLabel(customLabel));
           const isPositive = POSITIVE_OUTCOMES.some((o) => o.type === selectedType);
           toast.success(`${label} logged`, {
             description: isPositive 
@@ -194,6 +212,7 @@ export default function Log() {
           setShowLogger(false);
           setSelectedType(null);
           setSeverity(3);
+          setCustomLabel("");
         },
         onError: () => {
           toast.error("Failed to log symptom");
@@ -265,7 +284,7 @@ export default function Log() {
               {/* Mode Selector */}
               <div className="flex gap-2 mb-4">
                 <button
-                  onClick={() => { setLogMode('negative'); setSelectedType(null); }}
+                  onClick={() => { setLogMode('negative'); setSelectedType(null); setCustomLabel(""); }}
                   className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${
                     logMode === 'negative'
                       ? 'bg-coral/10 border border-coral text-coral'
@@ -275,7 +294,7 @@ export default function Log() {
                   😟 Symptoms
                 </button>
                 <button
-                  onClick={() => { setLogMode('positive'); setSelectedType(null); }}
+                  onClick={() => { setLogMode('positive'); setSelectedType(null); setCustomLabel(""); }}
                   className={`flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-all ${
                     logMode === 'positive'
                       ? 'bg-primary/10 border border-primary text-primary'
@@ -307,6 +326,35 @@ export default function Log() {
                   </button>
                 ))}
               </div>
+
+              {selectedType && isCustomSymptomType(selectedType) && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4">
+                  <label className="text-sm font-medium block mb-2" htmlFor="custom-symptom">
+                    {logMode === 'negative' ? "What would you call it?" : "What changed for the better?"}
+                  </label>
+                  <input
+                    id="custom-symptom"
+                    value={customLabel}
+                    onChange={e => setCustomLabel(e.target.value.slice(0, CUSTOM_LABEL_MAX))}
+                    maxLength={CUSTOM_LABEL_MAX}
+                    autoComplete="off"
+                    placeholder={logMode === 'negative' ? "e.g. Brain fog, Hot flashes" : "e.g. Steadier focus"}
+                    className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary"
+                  />
+                  {usedLabels.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <span className="text-[11px] text-muted-foreground">Used before:</span>
+                      {usedLabels.map(l => (
+                        <button key={l} type="button" onClick={() => setCustomLabel(l)}
+                          className="text-[11px] px-2.5 py-1 rounded-full bg-muted text-foreground hover:bg-muted/70">{l}</button>
+                      ))}
+                    </div>
+                  )}
+                  {customLabel.trim().length > 0 && !cleanCustomLabel(customLabel) && (
+                    <p className="text-[11px] text-muted-foreground mt-1.5">Use {CUSTOM_LABEL_MIN} to {CUSTOM_LABEL_MAX} characters: letters, numbers and basic punctuation.</p>
+                  )}
+                </motion.div>
+              )}
 
               {selectedType && logMode === 'negative' && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
@@ -345,12 +393,12 @@ export default function Log() {
                       : 'bg-primary hover:bg-primary/90'
                   }`}
                   onClick={handleLogSymptom}
-                  disabled={logSymptom.isPending}
+                  disabled={logSymptom.isPending || (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel))}
                 >
                   {logSymptom.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
                   ) : null}
-                  Log {getSymptomLabel(selectedType)}
+                  Log {getSymptomLabel(selectedType, cleanCustomLabel(customLabel))}
                 </Button>
               )}
             </div>
@@ -401,6 +449,7 @@ export default function Log() {
                           <FollowUpChip
                             key={symptom.id}
                             type={symptom.type}
+                            customLabel={symptom.customLabel}
                             severity={symptom.severity}
                             afterMs={afterMs}
                             positive={POSITIVE_OUTCOMES.some(o => o.type === symptom.type)}
@@ -429,7 +478,7 @@ export default function Log() {
                     <div className="flex items-center gap-3">
                       <span className="text-2xl">{getSymptomEmoji(sym.type)}</span>
                       <div>
-                        <p className="font-medium text-foreground">{getSymptomLabel(sym.type)}</p>
+                        <p className="font-medium text-foreground">{getSymptomLabel(sym.type, sym.customLabel)}</p>
                         <p className="text-xs text-muted-foreground">
                           {new Date(sym.loggedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}{" · tap to edit"}
                         </p>
@@ -471,7 +520,7 @@ export default function Log() {
       <SeverityBubble
         open={!!editing}
         emoji={editing ? getSymptomEmoji(editing.type) : ""}
-        label={editing ? getSymptomLabel(editing.type) : ""}
+        label={editing ? getSymptomLabel(editing.type, editing.customLabel) : ""}
         current={editing?.severity}
         hideScale={!!editing && POSITIVE_OUTCOMES.some(o => o.type === editing.type)}
         busy={updateSymptom.isPending || deleteSymptom.isPending}

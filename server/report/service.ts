@@ -42,7 +42,7 @@ export async function loadReportInput(userId: number, days: number, tzOffsetMinu
     name: user?.name ?? null,
     includeLabs, includeProtocol,
     meals: meals.map(m => ({ mealType: m.mealType, foods: m.foods, loggedAt: m.loggedAt, notes: m.notes })),
-    symptoms: symptoms.map(s => ({ type: s.type, severity: s.severity, loggedAt: s.loggedAt, notes: s.notes })),
+    symptoms: symptoms.map(s => ({ type: s.type, customLabel: s.customLabel, severity: s.severity, loggedAt: s.loggedAt, notes: s.notes })),
     weights: fitness.weights, waists, intake: fitness.intake, lifts: fitness.lifts,
     doses: doses.map(d => ({ compound: d.compound, doseMcg: d.doseMcg, site: d.site, loggedAt: d.loggedAt })),
     doseSchedules, scheduleHistory,

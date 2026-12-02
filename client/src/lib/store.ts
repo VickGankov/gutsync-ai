@@ -101,11 +101,15 @@ export function getSymptomEmoji(type: string): string {
     skin_sensitivity: '🌡️',
     poor_sleep: '🥱',
     jitteriness: '🫨',
+    other_symptom: '✏️',
+    other_positive: '➕',
   };
   return map[type] || '❓';
 }
 
-export function getSymptomLabel(type: string): string {
+/** `customLabel` is what the person typed for an other_symptom / other_positive entry. */
+export function getSymptomLabel(type: string, customLabel?: string | null): string {
+  if (customLabel && (type === 'other_symptom' || type === 'other_positive')) return customLabel;
   const map: Record<string, string> = {
     bloating: 'Bloating',
     abdominal_pain: 'Abdominal Pain',
@@ -136,6 +140,8 @@ export function getSymptomLabel(type: string): string {
     skin_sensitivity: 'Skin Sensitivity',
     poor_sleep: 'Poor Sleep',
     jitteriness: 'Jitteriness',
+    other_symptom: 'Other symptom',
+    other_positive: 'Other positive',
   };
   return map[type] || type;
 }

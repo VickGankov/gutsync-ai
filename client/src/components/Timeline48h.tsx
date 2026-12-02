@@ -47,11 +47,11 @@ export default function Timeline48h() {
 
     const symptomEvents: TimelineEvent[] = symptoms
       .filter((s: { loggedAt: number }) => s.loggedAt >= cutoff)
-      .map((s: { id: number; type: string; loggedAt: number; severity: number; notes: string | null }) => ({
+      .map((s: { id: number; type: string; customLabel?: string | null; loggedAt: number; severity: number; notes: string | null }) => ({
         id: `sym-${s.id}`,
         type: 'symptom' as const,
         timestamp: s.loggedAt,
-        label: getSymptomLabel(s.type),
+        label: getSymptomLabel(s.type, s.customLabel),
         detail: s.notes || `Severity ${s.severity}/5`,
         severity: s.severity,
         emoji: getSymptomEmoji(s.type),

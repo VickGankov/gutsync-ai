@@ -87,8 +87,12 @@ export const symptoms = mysqlTable("symptoms", {
     "injection_site_reaction", "dizziness", "racing_heart",
     // Protocol effects people track (appended again: TiDB only allows adding enum values at the end)
     "flushing", "water_retention", "joint_pain", "less_food_noise", "fewer_cravings", "better_recovery",
-    "skin_sensitivity", "poor_sleep", "jitteriness"
+    "skin_sensitivity", "poor_sleep", "jitteriness",
+    // Free-text symptoms the preset list does not cover (appended again: TiDB enum rule)
+    "other_symptom", "other_positive"
   ]).notNull(),
+  /** What the person called it when type is other_symptom / other_positive. Null otherwise. */
+  customLabel: varchar("customLabel", { length: 60 }),
   severity: int("severity").notNull(), // 1-5
   source: mysqlEnum("source", ["manual"]).default("manual").notNull(),
   notes: text("notes"),

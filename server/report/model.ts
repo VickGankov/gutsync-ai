@@ -1,6 +1,7 @@
 // The doctor-ready report, as plain data. Pure: give it the rows, get back the sections. The PDF file only draws this.
 // Rules: counts and the user's own words only. No diagnosis, no advice, and no claim that anything caused anything.
 
+import { isCustomSymptomType } from "../../shared/customSymptom";
 import type { MealFood } from "../../drizzle/schema";
 import { NEGATIVE_SYMPTOMS } from "../../shared/triggers";
 import type { TriggerStat } from "../../shared/triggers";
@@ -25,7 +26,7 @@ export interface ReportInput {
   includeLabs: boolean;
   includeProtocol: boolean;
   meals: Array<{ mealType: string; foods: MealFood[]; loggedAt: number; notes?: string | null }>;
-  symptoms: Array<{ type: string; severity: number; loggedAt: number; notes?: string | null }>;
+  symptoms: Array<{ type: string; customLabel?: string | null; severity: number; loggedAt: number; notes?: string | null }>;
   weights: Array<{ weightLb10: number; loggedAt: number }>;
   waists: Array<{ waistIn10: number; loggedAt: number }>;
   intake: Array<{ kind: string; amount: number; loggedAt: number }>;
@@ -90,7 +91,10 @@ function fmtTime(ts: number, tz: number): string {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-export const symptomLabel = (t: string) => cap(t.replace(/_/g, " "));
+export const symptomLabel = (t: string, custom?: string | null) => (custom && isCustomSymptomType(t) ? custom : cap(t.replace(/_/g, " ")));
+// Custom entries are grouped by what the person called them, not just by type.
+const keyFor = (s: { type: string; customLabel?: string | null }) => (isCustomSymptomType(s.type) && s.customLabel ? `${s.type}|${s.customLabel.toLowerCase()}` : s.type);
+const typeOf = (k: string) => k.split("|")[0];
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -107,17 +111,17 @@ export function buildReport(i: ReportInput): ReportModel {
   const loggedDays = new Set([...meals, ...symptoms].map(r => keyOf(r.loggedAt, tz)));
 
   // Symptoms (negative ones in the table; positive outcomes as a short line)
-  const byType = new Map<string, { n: number; sum: number; max: number; days: Set<string> }>();
+  const byType = new Map<string, { n: number; sum: number; max: number; days: Set<string>; label: string }>();
   for (const s of symptoms) {
-    const e = byType.get(s.type) ?? { n: 0, sum: 0, max: 0, days: new Set<string>() };
+    const e = byType.get(keyFor(s)) ?? { label: symptomLabel(s.type, s.customLabel), n: 0, sum: 0, max: 0, days: new Set<string>() };
     e.n++; e.sum += s.severity; e.max = Math.max(e.max, s.severity); e.days.add(keyOf(s.loggedAt, tz));
-    byType.set(s.type, e);
+    byType.set(keyFor(s), e);
   }
-  const symptomRows = Array.from(byType.entries()).filter(([t]) => NEG.has(t) || !isPositive(t))
-    .map(([t, e]) => ({ label: symptomLabel(t), count: e.n, days: e.days.size, avg: round1(e.sum / e.n), max: e.max }))
+  const symptomRows = Array.from(byType.entries()).filter(([k]) => NEG.has(typeOf(k)) || !isPositive(typeOf(k)))
+    .map(([, e]) => ({ label: e.label, count: e.n, days: e.days.size, avg: round1(e.sum / e.n), max: e.max }))
     .sort((a, b) => b.count - a.count);
-  const positives = Array.from(byType.entries()).filter(([t]) => isPositive(t))
-    .map(([t, e]) => ({ label: symptomLabel(t), count: e.n })).sort((a, b) => b.count - a.count);
+  const positives = Array.from(byType.entries()).filter(([k]) => isPositive(typeOf(k)))
+    .map(([, e]) => ({ label: e.label, count: e.n })).sort((a, b) => b.count - a.count);
 
   // Possible triggers (as the app currently sees them) with honest wording
   const triggers = i.triggers.filter(t => t.status !== "common").map(t => ({
@@ -212,7 +216,7 @@ export function buildReport(i: ReportInput): ReportModel {
   const dayMap = new Map<string, Array<{ at: number; text: string }>>();
   const add = (at: number, text: string) => { const k = keyOf(at, tz); dayMap.set(k, [...(dayMap.get(k) ?? []), { at, text }]); };
   for (const m of meals) add(m.loggedAt, `${fmtTime(m.loggedAt, tz)}  ${cap(m.mealType)}: ${foodsText(m.foods)}${m.notes ? ` (${m.notes})` : ""}`);
-  for (const s of symptoms) add(s.loggedAt, `${fmtTime(s.loggedAt, tz)}  Symptom: ${symptomLabel(s.type)}, severity ${s.severity}/5${s.notes ? ` (${s.notes})` : ""}`);
+  for (const s of symptoms) add(s.loggedAt, `${fmtTime(s.loggedAt, tz)}  Symptom: ${symptomLabel(s.type, s.customLabel)}, severity ${s.severity}/5${s.notes ? ` (${s.notes})` : ""}`);
   const allKeys = Array.from(dayMap.keys()).sort();
   const MAX_DAYS = 14;
   const shown = allKeys.slice(-MAX_DAYS);
@@ -233,7 +237,7 @@ export function buildReport(i: ReportInput): ReportModel {
 }
 
 function isPositive(t: string) {
-  return ["energy_boost", "better_digestion", "improved_mood", "better_sleep", "clearer_skin", "reduced_brain_fog"].includes(t);
+  return ["energy_boost", "better_digestion", "improved_mood", "better_sleep", "clearer_skin", "reduced_brain_fog", "other_positive"].includes(t);
 }
 
 function foodsText(foods: MealFood[]): string {

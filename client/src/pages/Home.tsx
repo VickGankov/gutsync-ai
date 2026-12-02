@@ -522,7 +522,7 @@ export default function Home() {
                   className="bg-card rounded-xl p-3 border border-border/50 shadow-sm min-w-[130px] shrink-0"
                 >
                   <div className="text-2xl mb-1">{getSymptomEmoji(sym.type)}</div>
-                  <p className="text-sm font-medium">{getSymptomLabel(sym.type)}</p>
+                  <p className="text-sm font-medium">{getSymptomLabel(sym.type, (sym as { customLabel?: string | null }).customLabel)}</p>
                   <div className="flex items-center gap-1 mt-1">
                     <div className="flex gap-0.5">
                       {[1, 2, 3, 4, 5].map((level) => (

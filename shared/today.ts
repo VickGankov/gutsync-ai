@@ -10,6 +10,7 @@ export const POSITIVE_SYMPTOM_TYPES = new Set([
   "less_food_noise",
   "fewer_cravings",
   "better_recovery",
+  "other_positive",
 ]);
 
 export type TodayNudge =
