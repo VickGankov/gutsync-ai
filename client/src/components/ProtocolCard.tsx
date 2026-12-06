@@ -134,6 +134,14 @@ export default function ProtocolCard() {
     quickLog.mutate({ compound: l.compound, doseMcg: l.doseMcg, ...(l.site && suggested ? { site: suggested } : {}) });
   };
 
+  // "today", "yesterday", a weekday within the last week, else a short date.
+  const lastDoseLabel = (at: number) => {
+    const day = (t: number) => new Date(t).toLocaleDateString("en-CA");
+    const diff = Math.round((new Date(`${day(Date.now())}T12:00:00`).getTime() - new Date(`${day(at)}T12:00:00`).getTime()) / 86400000);
+    if (diff <= 0) return "today";
+    if (diff === 1) return "yesterday";
+    return new Date(at).toLocaleDateString(undefined, diff < 7 ? { weekday: "short" } : { month: "short", day: "numeric" });
+  };
   const fmtDay = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" });
   const planText = (ss: ReturnType<typeof scheduleStatus>) => {
     const next = ss.nextKey ? fmtDay(ss.nextKey) : "";
@@ -247,7 +255,7 @@ export default function ProtocolCard() {
             const due = ss ? ss.state === "due" || ss.state === "overdue" : st.state === "due" || st.state === "overdue";
             const nextDay = ss?.nextKey ? fmtDay(ss.nextKey) : "";
             const chipText = ss
-              ? ss.state === "due" ? "Due today" : ss.state === "done" ? "Done today" : ss.state === "overdue" ? "Overdue" : `Next ${nextDay}`
+              ? ss.state === "due" ? "Due today" : ss.state === "done" ? "Done today" : ss.state === "overdue" ? "Overdue" : nextDay
               : st.state === "due" ? "Due today" : st.state === "overdue" ? "Overdue" : `In ${st.daysUntil} day${st.daysUntil === 1 ? "" : "s"}`;
             const chipTone = overdue ? "bg-coral/15 text-coral" : due ? "bg-primary text-primary-foreground" : ss?.state === "done" ? "bg-muted text-muted-foreground" : "bg-muted text-foreground";
             return (
@@ -255,7 +263,7 @@ export default function ProtocolCard() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-display text-lg leading-tight truncate">{st.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{fmtMg(st.latest!.doseMcg)}{st.latest!.site && suggested ? ` · next ${SITE_LABEL[suggested]}` : ""}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{fmtMg(st.latest!.doseMcg)} · last {lastDoseLabel(st.latest!.loggedAt)}</p>
                   <button type="button" onClick={() => setEditKey(editKey === st.key ? null : st.key)}
                     className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 py-0.5 text-[11px] font-medium text-foreground">
                     <Settings2 className="h-3 w-3" />{describeSchedule(sched)}{st.interval.explicit ? "" : " (auto)"}<Pencil className="h-2.5 w-2.5 text-muted-foreground" />
