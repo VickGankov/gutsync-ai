@@ -1,7 +1,7 @@
 // Meal card: tap to expand, edit foods / meal type, collapsible ingredients. Shared by Home and Log.
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Coffee, Sandwich, Utensils, Cookie, Clock, X, Check, Trash2, MoreHorizontal, ChevronDown, Info } from "lucide-react";
+import { Coffee, Sandwich, Utensils, Cookie, Clock, X, Check, Trash2, MoreHorizontal, ChevronDown, Info, Repeat } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { formatTimeAgo } from "@/lib/store";
 import type { FoodItem } from "@/lib/store";
@@ -80,6 +80,25 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
     },
     onError: () => toast.error("Failed to save changes"),
   });
+
+  // "Log again": the same foods, now, with the meal type for this time of day. Photo and notes aren't copied.
+  const repeatMut = trpc.meals.logManual.useMutation({
+    onSuccess: () => { invalidateToday(utils); setExpanded(false); toast.success("Logged again"); onSaved(); },
+    onError: () => toast.error("Couldn't log that again"),
+  });
+  const logAgain = () => {
+    const h = new Date().getHours();
+    repeatMut.mutate({
+      mealType: h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack",
+      foods: meal.foods.map((f: FoodItem & { proteinGrams?: number; fiberGrams?: number }) => ({
+        name: f.name, category: f.category, fodmap: f.fodmap, hiddenIngredients: f.hiddenIngredients ?? [],
+        ...(f.proteinGrams !== undefined ? { proteinGrams: f.proteinGrams } : {}),
+        ...(f.fiberGrams !== undefined ? { fiberGrams: f.fiberGrams } : {}),
+        ...(f.ingredients?.length ? { ingredients: f.ingredients } : {}),
+        ...(f.volumeMl !== undefined ? { volumeMl: f.volumeMl } : {}),
+      })),
+    });
+  };
 
   const deleteMealMut = trpc.meals.delete.useMutation({
     onSuccess: () => {
@@ -283,6 +302,15 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
                 >
                   <MoreHorizontal className="w-3.5 h-3.5" />
                   Edit
+                </button>
+                <button
+                  type="button"
+                  disabled={repeatMut.isPending}
+                  onClick={(e) => { e.stopPropagation(); logAgain(); }}
+                  className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium py-2 rounded-xl border border-border hover:bg-muted transition-colors disabled:opacity-50"
+                >
+                  <Repeat className="w-3.5 h-3.5" />
+                  Log again
                 </button>
                 <button
                   type="button"
