@@ -1,4 +1,4 @@
-const CACHE_NAME = 'triggerplate-v3';
+const CACHE_NAME = 'triggerplate-v4';
 const urlsToCache = [
   '/',
   '/index.html',
