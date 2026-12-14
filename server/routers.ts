@@ -20,7 +20,7 @@ import {
   saveFoodFiber,
   createWaistLog, getWaistLogs, deleteWaistLog,
   getSupplements, addSupplement, archiveSupplement, getSupplementLogs, setSupplementTaken,
-  setSupplementDose, setUserAvatar, getSupplementHistory, getLabResults, exportUserData, setUserSensitivities, getNotificationPrefs, saveNotificationPrefs, addScheduleHistory, getScheduleHistory, getVials, addVial, setVialFinished, deleteVial, saveSubscription, getSubscriptions, deleteSubscription, addLabResults, updateLabResult, renameLabMarker, deleteLabResult,
+  setSupplementDose, setUserAvatar, getSupplementHistory, getLabResults, exportUserData, setUserSensitivities, getNotificationPrefs, saveNotificationPrefs, addScheduleHistory, getScheduleHistory, getVials, addVial, setVialFinished, deleteVial, getCompoundEnds, setCompoundEnded, saveSubscription, getSubscriptions, deleteSubscription, addLabResults, updateLabResult, renameLabMarker, deleteLabResult,
   updateMeal,
   deleteMeal,
   getMealsByUser,
@@ -953,11 +953,12 @@ export const appRouter = router({
 
   dose: router({
     list: protectedProcedure.query(async ({ ctx }) => {
-      const [doses, schedules, history, vials] = await Promise.all([getDosesByUser(ctx.user.id, 200), getDoseSchedules(ctx.user.id), getScheduleHistory(ctx.user.id), getVials(ctx.user.id)]);
+      const [doses, schedules, history, vials, ends] = await Promise.all([getDosesByUser(ctx.user.id, 200), getDoseSchedules(ctx.user.id), getScheduleHistory(ctx.user.id), getVials(ctx.user.id), getCompoundEnds(ctx.user.id)]);
       return {
         doses,
         history: history.map(h => ({ compoundKey: h.compoundKey, label: h.label, description: h.description, effectiveAt: h.effectiveAt })),
         vials,
+        ended: ends.map(e => ({ compoundKey: e.compoundKey, endedAt: e.endedAt })),
         schedules: schedules.map(s => ({ compound: s.compoundKey, intervalDays: s.intervalDays, kind: s.kind, weekdays: s.weekdays, cycleOn: s.cycleOn, cycleOff: s.cycleOff, cycleStart: s.cycleStart })),
       };
     }),
@@ -1073,6 +1074,14 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const ok = await setVialFinished(ctx.user.id, input.id, input.finished ? Date.now() : null);
         if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Vial not found" });
+        return { success: true } as const;
+      }),
+
+    /** Finished with a compound (vial used up, protocol over): hides it and stops reminders. A newer dose revives it. */
+    endCompound: protectedProcedure
+      .input(z.object({ compound: z.string().trim().min(1).max(80), ended: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        await setCompoundEnded(ctx.user.id, compoundKey(input.compound), input.ended);
         return { success: true } as const;
       }),
 

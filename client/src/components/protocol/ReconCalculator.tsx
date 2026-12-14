@@ -16,8 +16,8 @@ function UnitToggle({ value, onChange }: { value: "mg" | "mcg"; onChange: (u: "m
   return <span className="flex gap-1">{(["mg", "mcg"] as const).map(u => <button key={u} type="button" onClick={() => onChange(u)} className={seg(value === u)}>{u}</button>)}</span>;
 }
 
-export default function ReconCalculator() {
-  const [open, setOpen] = useState(false);
+export default function ReconCalculator({ bare = false }: { bare?: boolean }) {
+  const [open, setOpen] = useState(bare);
   const init = useMemo(load, []);
   const [vial, setVial] = useState(init.vial ?? "");
   const [vialUnit, setVialUnit] = useState<"mg" | "mcg">(init.vialUnit ?? "mg");
@@ -46,7 +46,7 @@ export default function ReconCalculator() {
 
   return (
     <div className="mb-3">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
+      {!bare && (<button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
         className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-3 text-left shadow-sm transition-colors hover:bg-muted/40">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "oklch(0.2 0.02 125)", color: "oklch(0.91 0.2 120)" }}>
           <Calculator className="h-4.5 w-4.5" />
@@ -56,7 +56,7 @@ export default function ReconCalculator() {
           <span className="block text-xs text-muted-foreground">Turn a vial mix into syringe units</span>
         </span>
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[color-mix(in_oklab,var(--action)_35%,var(--border))] bg-card shadow-sm"><ChevronDown className={`h-3.5 w-3.5 text-[var(--action)] transition-transform ${open ? "rotate-180" : ""}`} /></span>
-      </button>
+      </button>)}
       {open && (
         <div className="mt-2 rounded-xl border border-border/60 bg-card p-3 space-y-3">
           <p className="text-[11px] text-muted-foreground">Converts a vial mix to syringe units. Use the numbers from your prescriber, pharmacist or vial label. It never suggests a dose.</p>

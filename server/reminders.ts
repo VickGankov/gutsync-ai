@@ -4,7 +4,7 @@
 import webpush from "web-push";
 import * as db from "./db";
 import { dueCheckin, dueMealReminders, isValidTimeZone, localParts } from "../shared/reminders";
-import { intervalsByCompound, compoundKey } from "../shared/dose";
+import { intervalsByCompound, compoundKey, isCompoundEnded } from "../shared/dose";
 import { doseExpectedToday, tzOffsetMinutes } from "../shared/doseInsights";
 
 /** Minutes after the chosen time during which a dose-day reminder may still go out (covers a restart or a slow tick). */
@@ -76,10 +76,11 @@ export async function runReminderTick(now = Date.now(), send: PushSender = webPu
         const local = localParts(now, tz);
         const at = Number(p.doseReminderTime.slice(0, 2)) * 60 + Number(p.doseReminderTime.slice(3, 5));
         if (local.minutes >= at && local.minutes < at + DOSE_REMINDER_WINDOW_MIN) {
-          const [doses, schedules] = await Promise.all([db.getDosesByUser(p.userId, 200), db.getDoseSchedules(p.userId)]);
+          const [doses, schedules, ends] = await Promise.all([db.getDosesByUser(p.userId, 200), db.getDoseSchedules(p.userId), db.getCompoundEnds(p.userId)]);
+          const endedAt = new Map(ends.map(e => [e.compoundKey, e.endedAt]));
           const off = tzOffsetMinutes(now, local);
           const ivs = intervalsByCompound(doses, schedules.map(r => ({ ...r, compound: r.compoundKey })));
-          const due = Array.from(ivs.entries()).some(([k, iv]) => doseExpectedToday(iv.schedule, doses.filter(d => compoundKey(d.compound) === k), now, off));
+          const due = Array.from(ivs.entries()).some(([k, iv]) => !isCompoundEnded(Math.max(0, ...doses.filter(d => compoundKey(d.compound) === k).map(d => d.loggedAt)), endedAt.get(k)) && doseExpectedToday(iv.schedule, doses.filter(d => compoundKey(d.compound) === k), now, off));
           // One generic nudge a day, however many compounds are due. The message never names a compound.
           if (due && (await db.claimNotification(p.userId, `dose:${local.date}`, "dose"))) {
             sent += await sendToUser(p.userId, DOSE_COPY, 3 * 3600, send);

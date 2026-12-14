@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const H = 3600_000;
 const state = {
   users: [] as any[], lastMeal: null as number | null, lastSymptom: null as number | null, lastCheckin: null as number | null,
-  doses: [] as any[], schedules: [] as any[],
+  doses: [] as any[], schedules: [] as any[], ends: [] as any[],
   meals: [] as any[], subs: [{ endpoint: "https://push.example/1", p256dh: "k", auth: "a" }] as any[], claimed: new Set<string>(), deleted: [] as string[],
 };
 vi.mock("./db", () => ({
@@ -14,6 +14,7 @@ vi.mock("./db", () => ({
   getMealsInRange: async () => state.meals,
   getDosesByUser: async () => state.doses,
   getDoseSchedules: async () => state.schedules,
+  getCompoundEnds: async () => state.ends ?? [],
   getSubscriptions: async () => state.subs,
   deleteSubscription: async (e: string) => { state.deleted.push(e); },
   claimNotification: async (u: number, k: string) => { const id = `${u}:${k}`; if (state.claimed.has(id)) return false; state.claimed.add(id); return true; },
@@ -107,6 +108,14 @@ describe("dose-day reminders", () => {
     state.doses = [dose(SUN("07:00"))];
     expect(await runReminderTick(SUN("09:00"), send)).toBe(0);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("stops nudging for a compound marked finished, and resumes after a newer dose", async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    state.ends = [{ compoundKey: "retatrutide", endedAt: SUN("08:00") }];
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(0);
+    state.ends = [];
+    expect(await runReminderTick(SUN("09:00"), send)).toBe(1);
   });
 
   it("is off unless the switch is on", async () => {

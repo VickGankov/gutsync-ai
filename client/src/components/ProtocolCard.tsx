@@ -4,7 +4,8 @@
 import InfoSheet from "@/components/InfoSheet";
 import { TONE } from "@/lib/tones";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Syringe, Plus, Loader2, Settings2, Zap, Pencil, Check } from "lucide-react";
+import { Syringe, Plus, Loader2, Zap, Pencil, Check, MoreHorizontal, CalendarClock, Info, CircleCheck } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from "recharts";
@@ -12,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
 import { getSymptomLabel } from "@/lib/store";
 import {
-  COMPOUND_PRESETS, SITES, SITE_LABEL, compoundKey, fmtMg, intervalsByCompound, isSpaced, mgToMcg,
+  COMPOUND_PRESETS, SITES, SITE_LABEL, compoundKey, fmtMg, intervalsByCompound, isCompoundEnded, isSpaced, mgToMcg,
   sideEffectsByDay, siteReuseNote, siteUsage, statusByCompound, suggestSite, type Site,
 } from "@shared/dose";
 import { describeSchedule, scheduleStatus } from "@shared/doseSchedule";
@@ -49,6 +50,7 @@ export default function ProtocolCard() {
   const schedules = doseQuery.data?.schedules ?? [];
   const history = doseQuery.data?.history ?? [];
   const vials = doseQuery.data?.vials ?? [];
+  const endedRows = doseQuery.data?.ended ?? [];
   const symptoms = symptomsQuery.data ?? [];
 
   const latest = doses[0];
@@ -66,6 +68,9 @@ export default function ProtocolCard() {
   const [when, setWhen] = useState("");
   const [editKey, setEditKey] = useState<string | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [aboutKey, setAboutKey] = useState<string | null>(null);
+  const [endKey, setEndKey] = useState<string | null>(null);
+  const [section, setSection] = useState<"vials" | "effects" | "history" | "calc" | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open]);
 
@@ -102,6 +107,10 @@ export default function ProtocolCard() {
     },
     onError: (e) => toast.error(e.message),
   });
+  const endCompound = trpc.dose.endCompound.useMutation({
+    onSuccess: (_r, v) => { refresh(); setEndKey(null); toast.success(v.ended ? `${v.compound} marked finished` : `${v.compound} is active again`); },
+    onError: (e) => toast.error(e.message),
+  });
   const deleteDose = trpc.dose.delete.useMutation({ onSuccess: refresh, onError: (e) => toast.error(e.message) });
 
   const saveSchedule = trpc.dose.setSchedule.useMutation({
@@ -110,11 +119,15 @@ export default function ProtocolCard() {
   });
   const tz = new Date().getTimezoneOffset();
   const intervals = useMemo(() => intervalsByCompound(doses, schedules), [doses, schedules]);
-  const statuses = useMemo(() => statusByCompound(doses, intervals), [doses, intervals]);
+  const allStatuses = useMemo(() => statusByCompound(doses, intervals), [doses, intervals]);
+  const endedAtByKey = useMemo(() => new Map(endedRows.map(e => [e.compoundKey, e.endedAt])), [endedRows]);
+  const isEnded = (st: (typeof allStatuses)[number]) => isCompoundEnded(st.latest?.loggedAt, endedAtByKey.get(st.key));
+  const statuses = useMemo(() => allStatuses.filter(st => !isEnded(st)), [allStatuses, endedAtByKey]);
+  const finished = useMemo(() => allStatuses.filter(st => isEnded(st)), [allStatuses, endedAtByKey]);
 
   // The chart follows one compound at a time. Daily compounds have no meaningful "day after dose".
-  const spaced = statuses.filter(x => isSpaced(x.interval));
-  const focus = statuses.find(x => x.key === focusKey) ?? spaced[0] ?? statuses[0];
+  const spaced = allStatuses.filter(x => isSpaced(x.interval));
+  const focus = allStatuses.find(x => x.key === focusKey) ?? spaced[0] ?? allStatuses[0];
   const focusDoses = useMemo(() => (focus ? doses.filter(d => compoundKey(d.compound) === focus.key) : []), [doses, focus]);
   const effects = useMemo(() => sideEffectsByDay(focusDoses, symptoms, 7), [focusDoses, symptoms]);
 
@@ -263,14 +276,24 @@ export default function ProtocolCard() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-display text-lg leading-tight truncate">{st.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{fmtMg(st.latest!.doseMcg)} · last {lastDoseLabel(st.latest!.loggedAt)}</p>
-                  <button type="button" onClick={() => setEditKey(editKey === st.key ? null : st.key)}
-                    className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 py-0.5 text-[11px] font-medium text-foreground">
-                    <Settings2 className="h-3 w-3" />{describeSchedule(sched)}{st.interval.explicit ? "" : " (auto)"}<Pencil className="h-2.5 w-2.5 text-muted-foreground" />
-                  </button>
                 </div>
-                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${chipTone}`}>{chipText}</span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${chipTone}`}>{chipText}</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" aria-label={`${st.name} options`} className="grid h-8 w-8 place-items-center rounded-full border border-border/70 text-muted-foreground hover:bg-muted/60"><MoreHorizontal className="h-4 w-4" /></button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-52">
+                      <DropdownMenuItem onSelect={() => setEditKey(editKey === st.key ? null : st.key)}><CalendarClock className="h-4 w-4" />Change schedule</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => oneTap(st, true)}><Plus className="h-4 w-4" />Log another {fmtMg(st.latest!.doseMcg)}</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setAboutKey(aboutKey === st.key ? null : st.key)}><Info className="h-4 w-4" />About {st.name}</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => setEndKey(st.key)}><CircleCheck className="h-4 w-4" />Finished with this vial</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">{fmtMg(st.latest!.doseMcg)} · {describeSchedule(sched)} · last {lastDoseLabel(st.latest!.loggedAt)}</p>
               {editKey === st.key && (
                 <ScheduleEditor current={sched} saving={saveSchedule.isPending} onCancel={() => setEditKey(null)}
                   onSave={s2 => saveSchedule.mutate({ compound: st.name, schedule: s2 })} />
@@ -308,46 +331,54 @@ export default function ProtocolCard() {
                   </Button>
                 );
               })()}
+              {endKey === st.key && (
+                <div className="mt-3 rounded-xl bg-background px-3 py-3">
+                  <p className="text-sm font-medium">Finished with {st.name}?</p>
+                  <p className="mt-1 text-xs text-muted-foreground leading-snug">It moves out of your active list and stops dose reminders. Your history stays. Log a new dose any time to bring it back.</p>
+                  <div className="mt-2.5 flex gap-2">
+                    <Button size="sm" className="h-8 rounded-xl" disabled={endCompound.isPending} onClick={() => endCompound.mutate({ compound: st.name, ended: true })}>Mark finished</Button>
+                    <Button size="sm" variant="outline" className="h-8 rounded-xl" onClick={() => setEndKey(null)}>Cancel</Button>
+                  </div>
+                </div>
+              )}
+              {aboutKey === st.key && <CompoundAbout name={st.latest!.compound} defaultOpen />}
               <Disclosure title="Details" hint={`Day ${ss ? ss.dayNumber : st.dayNumber}`} className="mt-2 border-t border-border/40">
-                <p className="text-xs text-muted-foreground">
-                  Last dose {new Date(st.latest!.loggedAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                  {st.latest!.site && ` · ${SITE_LABEL[st.latest!.site as Site] ?? st.latest!.site}`}
-                  {" · "}<button type="button" className="underline underline-offset-2" onClick={() => setCardEditId(st.latest!.id)}>Edit</button>
-                </p>
-                <p className={`text-xs mt-0.5 ${overdue ? "text-coral font-medium" : "text-foreground"}`}>{ss ? planText(ss) : dueText(st)}</p>
+                <p className={`text-xs ${overdue ? "text-coral font-medium" : "text-foreground"}`}>{ss ? planText(ss) : dueText(st)}</p>
                 {ss && (
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
                     <span className="rounded-full bg-background px-2 py-0.5">{ss.streak} scheduled dose{ss.streak === 1 ? "" : "s"} in a row</span>
                     {ss.expected28 > 0 && <span className="rounded-full bg-background px-2 py-0.5">{ss.taken28} of {ss.expected28} taken (28 days)</span>}
                   </div>
                 )}
-                <button type="button" className="mt-2 text-xs font-medium underline underline-offset-2" onClick={() => oneTap(st, true)} disabled={quickLog.isPending}>
-                  Log another {fmtMg(st.latest!.doseMcg)} now
-                </button>
-                <CompoundAbout name={st.latest!.compound} />
               </Disclosure>
             </div>
             );
           })}
         </div>
       ) : (
-        !open && <p className="text-sm text-muted-foreground mb-3">No doses yet. Log one to see your day count, sites and side effects.</p>
+        !open && <p className="text-sm text-muted-foreground mb-3">{finished.length ? "Everything is marked finished. Log a dose to start again." : "No doses yet. Log one to see your day count, sites and side effects."}</p>
       )}
 
+      {/* One section at a time, so the card never shows everything at once */}
       {latest && (
-        <Disclosure title="Vials" hint={vials.filter(v => !v.finishedAt).length ? `${vials.filter(v => !v.finishedAt).length} in use` : undefined} className="border-t border-border/50">
-          <VialTracker vials={vials} doses={doses} defaultCompound={latest.compound} />
-        </Disclosure>
+        <div className="border-t border-border/50 pt-3">
+          <div className="flex flex-wrap gap-1.5">
+            {([["vials", "Vials"], ["effects", "Side effects"], ["history", "History"], ["calc", "Calculator"]] as const).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={section === k} className={chip(section === k)} onClick={() => setSection(section === k ? null : k)}>{label}</button>
+            ))}
+          </div>
+        </div>
       )}
-
-      <ReconCalculator />
+      {latest && section === "vials" && <div className="mt-3"><VialTracker vials={vials} doses={doses} defaultCompound={latest.compound} /></div>}
+      {section === "calc" && <div className="mt-3"><ReconCalculator bare /></div>}
 
       {/* Side effects */}
-      {latest && focus && (
-        <Disclosure title="Side effects by day after a dose" hint={!isSpaced(focus.interval) ? "needs spaced doses" : undefined} className="border-t border-border/50">
-          {statuses.length > 1 && (
+      {latest && focus && section === "effects" && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold mb-2">Side effects by day after a dose</p>
+          {allStatuses.length > 1 && (
             <div className="flex flex-wrap gap-1.5 mb-2">
-              {statuses.map(st => (
+              {allStatuses.map(st => (
                 <button key={st.key} type="button" className={chip(focus.key === st.key)} onClick={() => setFocusKey(st.key)}>{st.name}</button>
               ))}
             </div>
@@ -381,12 +412,12 @@ export default function ProtocolCard() {
           )}
           <ProtocolChanges focusKey={focus.key} focusName={focus.name} doses={focusDoses} symptoms={symptoms} history={history} spaced={isSpaced(focus.interval)} />
           <Link href="/log?tab=symptoms" className="mt-3 inline-block text-xs text-primary font-medium">Log how you feel →</Link>
-        </Disclosure>
+        </div>
       )}
 
       {/* Dose history */}
-      {doses.length > 0 && (
-        <Disclosure title="History" hint={`${doses.length} dose${doses.length === 1 ? "" : "s"}`} className="border-t border-border/50">
+      {doses.length > 0 && section === "history" && (
+        <div className="mt-3">
         {chartData.length >= 2 && (
         <div className="h-24 mb-2">
           <ResponsiveContainer width="100%" height="100%">
@@ -417,6 +448,22 @@ export default function ProtocolCard() {
               <Pencil className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
             </button>
           ))}
+          </div>
+        </div>
+      )}
+
+      {finished.length > 0 && (
+        <Disclosure title="Finished" hint={String(finished.length)} className="mt-2 border-t border-border/50">
+          <div className="space-y-2">
+            {finished.map(st => (
+              <div key={st.key} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{st.name}</p>
+                  <p className="text-[11px] text-muted-foreground">Finished {new Date(endedAtByKey.get(st.key)!).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · {doses.filter(d => compoundKey(d.compound) === st.key).length} doses</p>
+                </div>
+                <Button size="sm" variant="outline" className="h-8 rounded-xl" disabled={endCompound.isPending} onClick={() => endCompound.mutate({ compound: st.name, ended: false })}>Restart</Button>
+              </div>
+            ))}
           </div>
         </Disclosure>
       )}

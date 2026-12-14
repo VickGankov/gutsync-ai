@@ -418,6 +418,14 @@ export const doseVials = mysqlTable("dose_vials", {
   finishedAt: bigint("finishedAt", { mode: "number" }),
 });
 
+/** A compound the person marked finished. Active again if a dose is logged after `endedAt`. */
+export const doseCompoundEnds = mysqlTable("dose_compound_ends", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  compoundKey: varchar("compoundKey", { length: 80 }).notNull(),
+  endedAt: bigint("endedAt", { mode: "number" }).notNull(),
+}, (t) => ({ userCompound: uniqueIndex("dose_compound_ends_user_compound").on(t.userId, t.compoundKey) }));
+
 /** Blood work values the user entered or confirmed from an imported report. Units are kept as printed. */
 export const labResults = mysqlTable("lab_results", {
   id: int("id").autoincrement().primaryKey(),

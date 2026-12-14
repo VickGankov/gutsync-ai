@@ -13,7 +13,7 @@ import {
   reintroChallenges,
   foodCache, productCache,
   triggerExplanations, type TriggerExplanation,
-  doseLogs, doseSchedules, doseScheduleHistory, doseVials,
+  doseLogs, doseSchedules, doseScheduleHistory, doseVials, doseCompoundEnds,
   fitnessProfile, weightLogs, intakeLogs, liftLogs,
   waistLogs, supplements, supplementLogs, labResults,
   pushSubscriptions, notificationPrefs, notificationLog,
@@ -658,6 +658,28 @@ export async function deleteVial(userId: number, id: number) {
 }
 
 /** Removes every dose and dose schedule for the user (the "delete my protocol data" button). */
+export async function getCompoundEnds(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(doseCompoundEnds).where(eq(doseCompoundEnds.userId, userId));
+}
+
+/** Mark a compound finished (and close its open vials), or bring it back. */
+export async function setCompoundEnded(userId: number, key: string, ended: boolean) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!ended) {
+    await db.delete(doseCompoundEnds).where(and(eq(doseCompoundEnds.userId, userId), eq(doseCompoundEnds.compoundKey, key)));
+    return;
+  }
+  const now = Date.now();
+  await db.insert(doseCompoundEnds).values({ userId, compoundKey: key, endedAt: now }).onDuplicateKeyUpdate({ set: { endedAt: now } });
+  const open = await db.select().from(doseVials).where(and(eq(doseVials.userId, userId), isNull(doseVials.finishedAt)));
+  for (const v of open) {
+    if (v.compound.trim().toLowerCase() === key) await db.update(doseVials).set({ finishedAt: now }).where(and(eq(doseVials.id, v.id), eq(doseVials.userId, userId)));
+  }
+}
+
 export async function deleteAllDoseData(userId: number) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -665,6 +687,7 @@ export async function deleteAllDoseData(userId: number) {
   await db.delete(doseSchedules).where(eq(doseSchedules.userId, userId));
   await db.delete(doseScheduleHistory).where(eq(doseScheduleHistory.userId, userId));
   await db.delete(doseVials).where(eq(doseVials.userId, userId));
+  await db.delete(doseCompoundEnds).where(eq(doseCompoundEnds.userId, userId));
 }
 
 

@@ -32,3 +32,13 @@ describe("custom symptoms", () => {
     expect(m.positives.find(p => p.label === "Steadier focus")?.count).toBe(1);
   });
 });
+
+import { isCompoundEnded } from "../shared/dose";
+describe("finished compounds", () => {
+  it("stays finished until a newer dose is logged", () => {
+    expect(isCompoundEnded(1000, 2000)).toBe(true);
+    expect(isCompoundEnded(3000, 2000)).toBe(false);
+    expect(isCompoundEnded(1000, null)).toBe(false);
+    expect(isCompoundEnded(undefined, 500)).toBe(true);
+  });
+});

@@ -194,3 +194,8 @@ export function siteReuseNote(usage: SiteUse[], chosen: Site, recentDays = 3): s
   const when = u.daysAgo === 0 ? "today" : u.daysAgo === 1 ? "yesterday" : `${u.daysAgo} days ago`;
   return `${SITE_LABEL[chosen]} was used ${when}. Another site has had longer to rest.`;
 }
+
+/** A compound is finished when it was marked finished after its latest dose; a newer dose brings it back. */
+export function isCompoundEnded(latestDoseAt: number | null | undefined, endedAt: number | null | undefined): boolean {
+  return endedAt != null && endedAt >= (latestDoseAt ?? 0);
+}

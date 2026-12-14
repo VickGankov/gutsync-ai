@@ -42,7 +42,7 @@ function SummaryBlock({ sm, reported }: { sm: Summary; reported: string[] }) {
   );
 }
 
-export default function CompoundAbout({ name }: { name: string }) {
+export default function CompoundAbout({ name, defaultOpen = false }: { name: string; defaultOpen?: boolean }) {
   const { parts, known, unknown, blend } = infoFor(name);
   const utils = trpc.useUtils();
   const [picked, setPicked] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export default function CompoundAbout({ name }: { name: string }) {
   const isBlend = parts.length > 1;
 
   return (
-    <Disclosure title={`About ${isBlend ? "this blend" : name}`} hint={isBlend ? `${parts.length} parts` : undefined} className="mt-2 border-t border-border/50">
+    <Disclosure title={`About ${isBlend ? "this blend" : name}`} hint={isBlend ? `${parts.length} parts` : undefined} defaultOpen={defaultOpen} className="mt-2 border-t border-border/50">
       <div className="space-y-3">
         {known.filter(i => i.summary).map(i => <SummaryBlock key={i.key} sm={i.summary!} reported={i.benefits} />)}
         <p className="text-[11px] text-muted-foreground leading-snug">
