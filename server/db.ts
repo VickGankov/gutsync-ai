@@ -661,7 +661,8 @@ export async function deleteVial(userId: number, id: number) {
 export async function getCompoundEnds(userId: number) {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(doseCompoundEnds).where(eq(doseCompoundEnds.userId, userId));
+  // Until migration 0045 is applied the table is missing; treat that as "nothing finished" instead of failing the dose list.
+  try { return await db.select().from(doseCompoundEnds).where(eq(doseCompoundEnds.userId, userId)); } catch (e) { console.error("[dose] compound ends unavailable:", (e as Error).message); return []; }
 }
 
 /** Mark a compound finished (and close its open vials), or bring it back. */
