@@ -3,6 +3,7 @@
 
 import type { MealFood } from "../drizzle/schema";
 import { recentRate } from "../shared/bodyTrend";
+import { mealNutrition } from "../shared/calories";
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,6 +56,13 @@ export interface DaySummary {
   fiberTracked: boolean;
   /** Latest weigh-in that day, in lb, or null. */
   weightLb: number | null;
+  /** Estimated calories and macros from logged meals. `calTracked` is false when no meal that day had calorie data. */
+  kcal: number;
+  carbsG: number;
+  fatG: number;
+  /** Protein from meals with calorie data only (quick adds have no calories), for the macro split. */
+  macroProteinG: number;
+  calTracked: boolean;
 }
 
 export interface LiftPoint {
@@ -80,7 +88,7 @@ export function buildFitnessSummary(params: {
   const byDate = new Map<string, DaySummary & { weightTs: number }>();
   for (let i = days - 1; i >= 0; i--) {
     const date = key(now - i * DAY_MS);
-    if (!byDate.has(date)) byDate.set(date, { date, proteinG: 0, waterMl: 0, fiberG: 0, fiberTracked: false, weightLb: null, weightTs: -1 });
+    if (!byDate.has(date)) byDate.set(date, { date, proteinG: 0, waterMl: 0, fiberG: 0, fiberTracked: false, weightLb: null, kcal: 0, carbsG: 0, fatG: 0, macroProteinG: 0, calTracked: false, weightTs: -1 });
   }
 
   for (const m of params.meals) {
@@ -91,6 +99,10 @@ export function buildFitnessSummary(params: {
       const fb = mealFiber(m.foods);
       d.fiberG += fb.grams;
       if (fb.tracked) d.fiberTracked = true;
+      const nu = mealNutrition(m.foods);
+      d.kcal += nu.kcal; d.carbsG += nu.carbsG; d.fatG += nu.fatG;
+      if (nu.tracked) d.macroProteinG += nu.proteinG;
+      if (nu.tracked) d.calTracked = true;
     }
   }
   for (const e of params.intake) {
@@ -111,6 +123,10 @@ export function buildFitnessSummary(params: {
     ...rest,
     proteinG: Math.round(rest.proteinG),
     fiberG: Math.round(rest.fiberG * 2) / 2,
+    kcal: Math.round(rest.kcal),
+    carbsG: Math.round(rest.carbsG),
+    fatG: Math.round(rest.fatG),
+    macroProteinG: Math.round(rest.macroProteinG),
   }));
 
   // Lifts grouped by exercise (case-insensitive), oldest first, best set per day.

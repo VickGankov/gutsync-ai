@@ -75,6 +75,8 @@ import { loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsig
 import { ofMeals, pct } from "../shared/triggers";
 import { SITES, compoundKey, fmtMg } from "../shared/dose";
 import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "../shared/customSymptom";
+import { CALORIE_TARGET_MAX, CALORIE_TARGET_MIN } from "../shared/calories";
+import { calorieInsights } from "../shared/calorieInsights";
 import { minGapDays, describeSchedule, parseSchedule, type Schedule } from "../shared/doseSchedule";
 import { googleConfigured } from "./googleAuth";
 import { pushConfigured, vapidPublicKey, sendToUser } from "./reminders";
@@ -116,11 +118,12 @@ async function analyzeFood(imageUrl: string): Promise<{
         role: "system",
         content: `You are Triggerplate, a specialized food analysis assistant for people with IBS and gut health issues.
 Analyze the food photo and return a JSON object with:
-- foods: array of food items, each with { name, category, fodmap, hiddenIngredients, proteinGrams }
+- foods: array of food items, each with { name, category, fodmap, hiddenIngredients, proteinGrams, calories, carbsGrams, fatGrams }
   - category: one of "protein", "carb", "fat", "vegetable", "fruit", "dairy", "grain", "other"
   - fodmap: one of "low", "moderate", "high" (based on Monash University FODMAP guidelines)
   - hiddenIngredients: array of likely hidden ingredients (e.g. garlic powder, onion, HFCS, wheat)
   - proteinGrams: your best estimate of grams of protein in the visible portion (number, 0 if negligible)
+  - calories, carbsGrams, fatGrams: your best estimate of kcal and grams of carbohydrate and fat in the visible portion (use a nutrition label's numbers when one is legible)
 - mealType: one of "breakfast", "lunch", "dinner", "snack" (infer from the food items)
 - summary: a brief 1-sentence description of the meal
 
@@ -170,8 +173,11 @@ Be thorough about hidden ingredients that are common IBS triggers. Consider:
                     type: "number",
                     description: "Estimated grams of protein in the visible portion",
                   },
+                  calories: { type: "number", description: "Estimated kcal in the visible portion" },
+                  carbsGrams: { type: "number", description: "Estimated grams of carbohydrate in the visible portion" },
+                  fatGrams: { type: "number", description: "Estimated grams of fat in the visible portion" },
                 },
-                required: ["name", "category", "fodmap", "hiddenIngredients", "proteinGrams"],
+                required: ["name", "category", "fodmap", "hiddenIngredients", "proteinGrams", "calories", "carbsGrams", "fatGrams"],
                 additionalProperties: false,
               },
             },
@@ -445,6 +451,9 @@ export const appRouter = router({
           hiddenIngredients: z.array(z.string()),
           proteinGrams: z.number().min(0).max(500).optional(),
           fiberGrams: z.number().min(0).max(200).optional(),
+          calories: z.number().min(0).max(5000).optional(),
+          carbsGrams: z.number().min(0).max(1000).optional(),
+          fatGrams: z.number().min(0).max(500).optional(),
           ingredients: z.array(z.string().max(160)).max(80).optional(),
           volumeMl: z.number().int().min(0).max(5000).optional(),
         })),
@@ -480,6 +489,9 @@ export const appRouter = router({
           hiddenIngredients: z.array(z.string()),
           proteinGrams: z.number().min(0).max(500).optional(),
           fiberGrams: z.number().min(0).max(200).optional(),
+          calories: z.number().min(0).max(5000).optional(),
+          carbsGrams: z.number().min(0).max(1000).optional(),
+          fatGrams: z.number().min(0).max(500).optional(),
           ingredients: z.array(z.string().max(160)).max(80).optional(),
           volumeMl: z.number().int().min(0).max(5000).optional(),
         })).optional(),
@@ -1106,6 +1118,7 @@ export const appRouter = router({
         proteinTargetG: p?.proteinTargetG ?? 150,
         waterTargetMl: p?.waterTargetMl ?? 3785,
         goalWeightLb: p?.goalWeightLb10 != null ? p.goalWeightLb10 / 10 : null,
+        calorieTarget: p?.calorieTarget ?? null,
       };
     }),
 
@@ -1116,11 +1129,37 @@ export const appRouter = router({
         waterTargetMl: z.number().int().min(500).max(10000),
         /** Omit to leave the goal alone; null clears it. */
         goalWeightLb: z.number().min(80).max(600).nullable().optional(),
+        /** Omit to leave it alone; null clears it. */
+        calorieTarget: z.number().int().min(CALORIE_TARGET_MIN).max(CALORIE_TARGET_MAX).nullable().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        const { goalWeightLb, ...targets } = input;
-        await upsertFitnessProfile(ctx.user.id, goalWeightLb === undefined ? targets : { ...targets, goalWeightLb10: goalWeightLb === null ? null : Math.round(goalWeightLb * 10) });
+        const { goalWeightLb, calorieTarget, ...targets } = input;
+        await upsertFitnessProfile(ctx.user.id, {
+          ...targets,
+          ...(goalWeightLb === undefined ? {} : { goalWeightLb10: goalWeightLb === null ? null : Math.round(goalWeightLb * 10) }),
+          ...(calorieTarget === undefined ? {} : { calorieTarget }),
+        });
         return { success: true };
+      }),
+
+    /** Premium: what the calorie data says about symptoms and weight. Empty until there is enough data. */
+    calorieInsights: protectedProcedure
+      .input(z.object({ tzOffsetMinutes: z.number().int().min(-840).max(840).default(0) }))
+      .query(async ({ ctx, input }) => {
+        await requireFeature(ctx.user.id, "calories");
+        const now = Date.now();
+        const from = now - 30 * DAY_MS;
+        const [mealsData, symptomsData, fitnessData] = await Promise.all([
+          getMealsInRange(ctx.user.id, from, now),
+          getSymptomsByUser(ctx.user.id, 500),
+          getFitnessDataInRange(ctx.user.id, from, now),
+        ]);
+        return calorieInsights({
+          now, tzOffsetMinutes: input.tzOffsetMinutes,
+          meals: mealsData.map(m => ({ mealType: m.mealType, foods: m.foods as MealFood[], loggedAt: m.loggedAt })),
+          symptoms: symptomsData.filter(s => s.loggedAt >= from).map(s => ({ type: s.type, loggedAt: s.loggedAt })),
+          weights: fitnessData.weights,
+        });
       }),
 
     logWeight: protectedProcedure
@@ -1228,6 +1267,7 @@ export const appRouter = router({
             proteinTargetG: profile?.proteinTargetG ?? 150,
             waterTargetMl: profile?.waterTargetMl ?? 3785,
             goalWeightLb: profile?.goalWeightLb10 != null ? profile.goalWeightLb10 / 10 : null,
+            calorieTarget: profile?.calorieTarget ?? null,
           },
           recentIntake: fitnessData.intake.slice(0, 10),
           recentWeights: fitnessData.weights.slice(0, 10).map(w => ({ id: w.id, weightLb: w.weightLb10 / 10, loggedAt: w.loggedAt })),

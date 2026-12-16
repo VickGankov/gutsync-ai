@@ -54,6 +54,9 @@ interface AnalyzedFood {
   hiddenIngredients: string[];
   proteinGrams?: number;
   fiberGrams?: number;
+  calories?: number;
+  carbsGrams?: number;
+  fatGrams?: number;
   volumeMl?: number;
   packaged?: boolean;
   ingredients?: string[];
@@ -258,6 +261,11 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
     setAnalyzedFoods(prev => prev.map((f, i) => i === index ? { ...f, proteinGrams: Number.isFinite(n) ? n : undefined } : f));
   };
 
+  const handleUpdateCalories = (index: number, value: string) => {
+    const n = value === "" ? undefined : Math.max(0, Math.min(5000, Math.round(Number(value))));
+    setAnalyzedFoods(prev => prev.map((f, i) => i === index ? { ...f, calories: Number.isFinite(n) ? n : undefined } : f));
+  };
+
   const handleLabelPhoto = async (index: number, file: File) => {
     setLabelBusy(index);
     try {
@@ -324,6 +332,9 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
           hiddenIngredients: f.hiddenIngredients,
           ...(typeof f.proteinGrams === "number" ? { proteinGrams: f.proteinGrams } : {}),
           ...(typeof f.fiberGrams === "number" ? { fiberGrams: f.fiberGrams } : {}),
+          ...(typeof f.calories === "number" ? { calories: f.calories } : {}),
+          ...(typeof f.carbsGrams === "number" ? { carbsGrams: f.carbsGrams } : {}),
+          ...(typeof f.fatGrams === "number" ? { fatGrams: f.fatGrams } : {}),
           ...(f.volumeMl && f.volumeMl > 0 ? { volumeMl: Math.round(f.volumeMl) } : {}),
           ...(f.ingredients?.length ? { ingredients: f.ingredients } : {}),
         })),
@@ -635,6 +646,14 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                   <span>Tap an item to edit. Swipe or tap <Trash2 className="w-3 h-3 inline" /> to remove.</span>
                 </div>
 
+                {analyzedFoods.some(f => typeof f.calories === "number" && f.calories > 0) && (
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Estimated calories: <span className="font-semibold text-foreground">
+                      ~{Math.round(analyzedFoods.reduce((sum, f) => sum + (f.calories ?? 0), 0)).toLocaleString("en-US")} kcal
+                    </span> · tap an item to adjust
+                  </p>
+                )}
+
                 {analyzedFoods.some(f => typeof f.proteinGrams === "number") && (
                   <p className="text-xs text-muted-foreground mb-2">
                     Estimated protein: <span className="font-semibold text-foreground">
@@ -712,7 +731,21 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                           )}
 
                           {editingIndex === i ? (
-                            <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+                            <div className="mt-2 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                              Calories
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={5000}
+                                value={food.calories ?? ""}
+                                onChange={(e) => handleUpdateCalories(i, e.target.value)}
+                                className="w-20 bg-background border border-border rounded-lg px-2 py-1 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                              />
+                              kcal
+                            </label>
+                            <label className="flex items-center gap-2 text-xs text-muted-foreground">
                               Protein
                               <input
                                 type="number"
@@ -725,8 +758,13 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                               />
                               g
                             </label>
-                          ) : typeof food.proteinGrams === "number" && food.proteinGrams > 0 ? (
-                            <p className="mt-1.5 text-xs text-muted-foreground">~{Math.round(food.proteinGrams)} g protein</p>
+                            </div>
+                          ) : (typeof food.proteinGrams === "number" && food.proteinGrams > 0) || (typeof food.calories === "number" && food.calories > 0) ? (
+                            <p className="mt-1.5 text-xs text-muted-foreground">
+                              {typeof food.calories === "number" && food.calories > 0 ? `~${Math.round(food.calories)} kcal` : ""}
+                              {typeof food.calories === "number" && food.calories > 0 && typeof food.proteinGrams === "number" && food.proteinGrams > 0 ? " · " : ""}
+                              {typeof food.proteinGrams === "number" && food.proteinGrams > 0 ? `~${Math.round(food.proteinGrams)} g protein` : ""}
+                            </p>
                           ) : null}
                           {editingIndex !== i && typeof food.fiberGrams === "number" && food.fiberGrams > 0 && (
                             <p className="mt-0.5 text-xs text-muted-foreground">~{food.fiberGrams} g fiber</p>

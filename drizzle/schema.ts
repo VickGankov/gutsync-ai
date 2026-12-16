@@ -57,6 +57,10 @@ export interface MealFood {
   proteinGrams?: number;
   /** Estimated grams of fiber in this item (AI estimate; not shown for packaged items). */
   fiberGrams?: number;
+  /** Estimated kcal for the portion eaten (AI estimate or label value, user-editable). Absent on older meals. */
+  calories?: number;
+  carbsGrams?: number;
+  fatGrams?: number;
   /** Packaged/branded product (identified by its printed name). */
   packaged?: boolean;
   /** Where the FODMAP/ingredient data came from: the product label, or an AI estimate. */
@@ -236,6 +240,8 @@ export const fitnessProfile = mysqlTable("fitness_profile", {
   waterTargetMl: int("waterTargetMl").default(3785).notNull(),
   /** Optional goal body weight in tenths of a pound. */
   goalWeightLb10: int("goalWeightLb10"),
+  /** Optional daily calorie target the person chose; null = none. */
+  calorieTarget: int("calorieTarget"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

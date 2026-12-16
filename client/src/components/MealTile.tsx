@@ -90,10 +90,13 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
     const h = new Date().getHours();
     repeatMut.mutate({
       mealType: h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack",
-      foods: meal.foods.map((f: FoodItem & { proteinGrams?: number; fiberGrams?: number }) => ({
+      foods: meal.foods.map((f: FoodItem & { proteinGrams?: number; fiberGrams?: number; calories?: number; carbsGrams?: number; fatGrams?: number }) => ({
         name: f.name, category: f.category, fodmap: f.fodmap, hiddenIngredients: f.hiddenIngredients ?? [],
         ...(f.proteinGrams !== undefined ? { proteinGrams: f.proteinGrams } : {}),
         ...(f.fiberGrams !== undefined ? { fiberGrams: f.fiberGrams } : {}),
+        ...(f.calories !== undefined ? { calories: f.calories } : {}),
+        ...(f.carbsGrams !== undefined ? { carbsGrams: f.carbsGrams } : {}),
+        ...(f.fatGrams !== undefined ? { fatGrams: f.fatGrams } : {}),
         ...(f.ingredients?.length ? { ingredients: f.ingredients } : {}),
         ...(f.volumeMl !== undefined ? { volumeMl: f.volumeMl } : {}),
       })),
@@ -116,6 +119,12 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
       hiddenIngredients: f.hiddenIngredients ?? [],
       ...(f.ingredients?.length ? { ingredients: f.ingredients } : {}),
       ...(f.volumeMl ? { volumeMl: f.volumeMl } : {}),
+      // Keep the estimates when a meal is edited (renaming a food or changing its type shouldn't wipe them).
+      ...(typeof (f as any).proteinGrams === "number" ? { proteinGrams: (f as any).proteinGrams as number } : {}),
+      ...(typeof (f as any).fiberGrams === "number" ? { fiberGrams: (f as any).fiberGrams as number } : {}),
+      ...(typeof (f as any).calories === "number" ? { calories: (f as any).calories as number } : {}),
+      ...(typeof (f as any).carbsGrams === "number" ? { carbsGrams: (f as any).carbsGrams as number } : {}),
+      ...(typeof (f as any).fatGrams === "number" ? { fatGrams: (f as any).fatGrams as number } : {}),
     }));
     updateMealMut.mutate({ id: meal.id, mealType, foods: sanitizedFoods });
   }, [foods, meal.id, mealType, updateMealMut]);

@@ -2,10 +2,10 @@
 // scan limit; premium is the paid tier. Gated features only lock when the paywall is switched on.
 
 export type Plan = "free" | "tester" | "founder" | "premium";
-export type GatedFeature = "labs" | "protocol" | "report";
+export type GatedFeature = "labs" | "protocol" | "report" | "calories";
 
 export const SCAN_LIMITS: Record<Plan, number> = { free: 5, tester: 10, founder: 20, premium: 50 };
-export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol", "report"];
+export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol", "report", "calories"];
 export const MAX_FOUNDERS_DEFAULT = 30;
 /** What premium costs on the web (USD). Keep in step with the Stripe prices. */
 export const PRICES = { month: 9.99, year: 99 } as const;
@@ -28,7 +28,7 @@ export function resolvePlan(opts: { premium: boolean; founder: boolean; tester?:
 }
 
 export function featureLabel(f: GatedFeature): string {
-  return f === "labs" ? "Lab results" : f === "report" ? "The doctor report" : "The reintroduction protocol";
+  return f === "labs" ? "Lab results" : f === "report" ? "The doctor report" : f === "calories" ? "Calorie insights" : "The reintroduction protocol";
 }
 
 /** Case-insensitive, whitespace-tolerant compare of a typed code against the configured one. */

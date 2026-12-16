@@ -16,6 +16,7 @@ import WeightCard from "@/components/body/WeightCard";
 import BodyInsights from "@/components/body/BodyInsights";
 import { TONE } from "@/lib/tones";
 import { trpc } from "@/lib/trpc";
+import CaloriesCard from "@/components/body/CaloriesCard";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import {
@@ -248,6 +249,7 @@ export default function Progress() {
       </>)}
 
       {tab === "nutrition" && (<>
+      <CaloriesCard days={data?.days ?? []} proteinTargetG={proteinTarget} waterTargetMl={waterTarget} calorieTarget={data?.targets.calorieTarget ?? null} tzOffsetMinutes={tzOffsetMinutes} />
       {/* Quick add: the only place to log water or protein by hand */}
       <Card tone="protein">
         <CardTitle icon={Beef} color={TONE.protein.ink} title="Protein today" right={

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
-import { Activity, ArrowRight, Check, Droplets, Dumbbell, UtensilsCrossed } from "lucide-react";
+import { Activity, ArrowRight, Check, Droplets, Dumbbell, Flame, UtensilsCrossed } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { formatTimeAgo, getSymptomLabel } from "@/lib/store";
 import { summarizeToday } from "@shared/today";
@@ -78,6 +78,8 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
   const showProtein = useMemo(() => readTilePref("protein"), []);
   const showWater = useMemo(() => readTilePref("water"), []);
   const fiberG = fitness.data?.fiber.todayG ?? null;
+  const kcalToday = fitness.data?.today?.calTracked ? fitness.data.today.kcal : null;
+  const calorieTarget = fitness.data?.targets.calorieTarget ?? null;
 
   const s = summarizeToday({
     now, startOfDay, hour: d.getHours(), meals, symptoms,
@@ -118,6 +120,15 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
       <div className="grid grid-cols-2 gap-2 mt-4 relative">
         <Tile href="/log?tab=food" icon={<UtensilsCrossed className="w-3 h-3" />} tone={TONE.meals} label="Meals" value={String(s.mealsToday)} />
         <Tile href="/log?tab=symptoms" icon={<Activity className="w-3 h-3" />} tone={TONE.symptoms} label="Symptoms" value={String(s.symptomsToday)} />
+        {kcalToday !== null && <Tile
+          href="/progress?tab=nutrition"
+          icon={<Flame className="w-3 h-3" />}
+          tone={TONE.fiber}
+          label="Calories"
+          unit="kcal"
+          value={calorieTarget ? `${kcalToday.toLocaleString("en-US")} / ${calorieTarget.toLocaleString("en-US")}` : kcalToday.toLocaleString("en-US")}
+          progress={calorieTarget ? kcalToday / calorieTarget : undefined}
+        />}
         {showProtein && <Tile
           href="/progress?tab=nutrition"
           icon={<Dumbbell className="w-3 h-3" />}
