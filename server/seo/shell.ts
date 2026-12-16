@@ -1,6 +1,8 @@
 // Plain server-rendered HTML for the public pages (landing, blog). No JavaScript needed to read them, so search
 // engines see real text. The app itself stays a client-rendered SPA.
 
+import { analyticsHead, tagSignupLinks } from "./analytics";
+
 export const SITE_NAME = "Triggerplate";
 export const SUPPORT_EMAIL = "support@triggerplate.com";
 
@@ -79,6 +81,7 @@ export function render(o: PageOpts): string {
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>${CSS}</style>
 ${o.head ?? ""}
+${analyticsHead()}
 ${ld}
 </head>
 <body>
@@ -86,7 +89,7 @@ ${ld}
 <a class="logo" href="/">Triggerplate</a>
 <nav><a href="/foods">Food checker</a><a href="/blog">Blog</a><a href="/auth">Sign in</a></nav>
 </div></header>
-${o.body}
+${tagSignupLinks(o.body)}
 <footer class="site"><div class="wide">
 <p class="links"><a href="/foods">Food checker</a><a href="/blog">Blog</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refunds">Refunds</a><a href="/disclaimer">Disclaimer</a><a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
 <p>Triggerplate is a logging and pattern-spotting tool. It does not diagnose, treat, or give medical advice. Talk to a doctor or registered dietitian about your symptoms and before changing your diet.</p>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Sparkles, Zap, FlaskConical, FileText, Route, Check, Loader2 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { track } from "@/lib/analytics";
 import { toast } from "sonner";
 
 interface PaywallProps {
@@ -108,7 +109,7 @@ export default function Paywall({ isOpen, onClose, scansUsed, dailyLimit }: Payw
               </div>
 
               <button
-                onClick={() => checkout.mutate({ interval })}
+                onClick={() => { track("checkout_start", { interval }); checkout.mutate({ interval }); }}
                 disabled={!billingOn || checkout.isPending}
                 className="w-full h-14 rounded-2xl bg-primary text-primary-foreground font-semibold text-base flex items-center justify-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-60"
               >

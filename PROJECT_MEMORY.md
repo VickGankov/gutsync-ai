@@ -218,3 +218,10 @@ This file is the durable context for future Cursor chats in this workspace.
 - Landing/sign-up screenshots (client/public/landing/{scan,today,triggers,weight}.webp) regenerated Nov 25 in the lime theme (light) with sample user Sam; harness in /home/claude/work/land_shots.py. Regenerate after big visual changes.
 - Brand mark: tiny non-tappable 'TRIGGERPLATE' under the bottom nav (BottomNav.tsx) so screenshots carry the name; hidden wherever the nav is hidden.
 - Help: client/src/lib/help.ts (static copy, no compound names; test in server/help.test.ts) + InfoSheet (i) on Protocol, Weight, Supplements, Triggers, Gut score. GettingStarted checklist on Home ticks from data, dismiss stored in localStorage key tp-getting-started-dismissed.
+
+## Site analytics: Umami Cloud, cookieless (Dec 16)
+- Owner chose Umami Cloud (free Hobby plan) over GA/Meta Pixel. Off unless `VITE_UMAMI_WEBSITE_ID` is set; it is read at BUILD time by the React app and at runtime by the server pages, so set it in Render and rebuild.
+- `shared/analytics.ts` `tpAnalyticsBeforeSend` filters every request: app screens are never page views (`window.__tpApp` set by `client/src/lib/analytics.ts`), app events are reported as `/app`, only utm_* query params are kept, referrers cut to origin, event data limited to method/plan/interval/code, identify blocked. It must stay self-contained (server inlines its `toString()`); test in `server/analytics.test.ts`.
+- Tracker only runs on triggerplate.com / www (data-domains), so dev, previews and native builds send nothing.
+- Events: start_free_click (data-umami-event on every /auth link in server pages, `tagSignupLinks`), invite_link {code}, signup_start {method}, signup_complete (TermsGate, new account = no birthDate yet), invite_redeemed {plan, code}, checkout_start {interval}, checkout_complete (BillingCard on ?upgraded=1).
+- Privacy Policy has a "Site analytics" section and lists Umami as a processor. Keep it true if events change. Never send logged data in an event.

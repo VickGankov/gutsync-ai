@@ -6,6 +6,7 @@ import { ChevronRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import Paywall from "@/components/Paywall";
+import { track } from "@/lib/analytics";
 
 export default function BillingCard() {
   const utils = trpc.useUtils();
@@ -20,6 +21,7 @@ export default function BillingCard() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("upgraded") !== "1") return;
     window.history.replaceState(null, "", window.location.pathname);
+    track("checkout_complete");
     toast.success("Thanks! Activating Premium…");
     let tries = 0;
     const t = setInterval(async () => {

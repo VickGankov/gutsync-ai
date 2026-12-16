@@ -42,3 +42,6 @@ services:
         sync: false
       - key: VITE_REVENUECAT_PUBLIC_KEY
         sync: false
+      # Umami Cloud website id (cookieless analytics). Needed at build time; analytics stays off when unset.
+      - key: VITE_UMAMI_WEBSITE_ID
+        sync: false

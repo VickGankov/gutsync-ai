@@ -20,11 +20,14 @@ const sections: LegalSection[] = [
   { title: "Reminders", body: [
     "If you turn on reminders we store your reminder settings and a push address for each device you allow, and send notifications through your device's push service (such as Google or Apple). Notifications never include what you ate or any health detail. Turn reminders off at any time with the bell on the Log page or the dose card.",
   ]},
+  { title: "Site analytics", body: [
+    "To see how people find Triggerplate and where sign-up gets stuck, we use Umami, a cookieless analytics service. It records visits to our public pages (such as the home page, blog, food checker and sign-in page), the site that sent you there, campaign tags in the link, your browser type and approximate country, and a few steps such as starting sign-up, finishing sign-up and opening checkout. It sets no cookies and is not used for advertising. Pages inside the app are never sent as page views, and nothing you log (meals, symptoms, doses, labs, body figures) is ever sent to it.",
+  ]},
   { title: "Payments", body: [
     "Paid plans are processed by Stripe. Stripe collects and holds your card details; we do not store full card numbers and only receive your plan status and a customer reference.",
   ]},
   { title: "Who we share data with", body: [
-    "We share data only with service providers that help us run Triggerplate, and only as needed: Render (hosting), TiDB Cloud (database), Cloudflare (photo storage), Google (AI analysis and, if you choose it, sign-in), Resend (email delivery), and Stripe (payments). They process it on our behalf to provide those services.",
+    "We share data only with service providers that help us run Triggerplate, and only as needed: Render (hosting), TiDB Cloud (database), Cloudflare (photo storage), Google (AI analysis and, if you choose it, sign-in), Resend (email delivery), Stripe (payments), and Umami (cookieless site analytics, which never receives your health data). They process it on our behalf to provide those services.",
     "We may disclose information if the law requires it or to protect people's safety or the service. If the business changes hands, your data may transfer to the new owner, who must honor this policy.",
   ]},
   { title: "Retention and deletion", body: [

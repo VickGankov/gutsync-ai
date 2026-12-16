@@ -13,7 +13,8 @@ function hasSession(req: Request): boolean {
 }
 
 // Saves ?invite=CODE the same way the app does (client/src/lib/invite.ts) so ad and Reddit links still work.
-const INVITE_SCRIPT = `<script>try{var u=new URL(location.href),c=(u.searchParams.get("invite")||"").trim();if(c){localStorage.setItem("tp_invite",c.slice(0,64));u.searchParams.delete("invite");history.replaceState(null,"",u.pathname+(u.search||"")+u.hash)}}catch(e){}</script>`;
+// window.tpInvite lets the analytics tracker count the invite link once it loads (server/seo/analytics.ts).
+const INVITE_SCRIPT = `<script>try{var u=new URL(location.href),c=(u.searchParams.get("invite")||"").trim();if(c){localStorage.setItem("tp_invite",c.slice(0,64));window.tpInvite=c.slice(0,64);u.searchParams.delete("invite");history.replaceState(null,"",u.pathname+(u.search||"")+u.hash)}}catch(e){}</script>`;
 
 export function landingPage(): string {
   const body = `

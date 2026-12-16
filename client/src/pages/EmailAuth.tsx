@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { trpc } from '@/lib/trpc';
+import { track } from '@/lib/analytics';
 import { useLocation } from 'wouter';
 import { useTheme } from '@/contexts/ThemeContext';
 
@@ -89,6 +90,7 @@ export default function EmailAuth() {
       return;
     }
 
+    if (mode === 'signup') track('signup_start', { method: 'email' });
     try {
       const result =
         mode === 'signup'
@@ -123,7 +125,7 @@ export default function EmailAuth() {
 
       {providers.data?.google && (
         <>
-          <a href={googleHref} className="flex items-center justify-center gap-2.5 w-full rounded-md border border-border bg-card py-2.5 text-sm font-medium text-foreground hover:bg-muted/40">
+          <a href={googleHref} onClick={() => { if (mode === 'signup') track('signup_start', { method: 'google' }); }} className="flex items-center justify-center gap-2.5 w-full rounded-md border border-border bg-card py-2.5 text-sm font-medium text-foreground hover:bg-muted/40">
             <GoogleG /> Continue with Google
           </a>
           <div className="flex items-center gap-3 my-5">

@@ -9,8 +9,11 @@ import { getLoginUrl } from "./const";
 import "./index.css";
 import "./lib/install";
 import { captureInviteFromUrl } from "./lib/invite";
+import { initAnalytics, track } from "./lib/analytics";
 
-captureInviteFromUrl();
+initAnalytics();
+const inviteFromLink = captureInviteFromUrl();
+if (inviteFromLink) track("invite_link", { code: inviteFromLink });
 
 const queryClient = new QueryClient();
 

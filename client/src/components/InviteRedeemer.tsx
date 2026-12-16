@@ -4,13 +4,15 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { clearPendingInvite, getPendingInvite } from "@/lib/invite";
+import { track } from "@/lib/analytics";
 
 export default function InviteRedeemer() {
   const utils = trpc.useUtils();
   const started = useRef(false);
   const redeem = trpc.subscription.redeemInvite.useMutation({
-    onSuccess: async r => {
+    onSuccess: async (r, vars) => {
       clearPendingInvite();
+      if (!r.already) track("invite_redeemed", { plan: r.plan, code: vars.code });
       await utils.subscription.status.invalidate();
       if (!r.already) toast.success(r.plan === "founder" ? "Welcome, founding member. Everything is unlocked." : "Welcome, beta tester. Everything is unlocked.");
     },

@@ -7,16 +7,22 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { checkBirthDate } from "@shared/profileStats";
 import BirthDateSelect from "@/components/BirthDateSelect";
+import { track } from "@/lib/analytics";
 
 export default function TermsGate() {
   const utils = trpc.useUtils();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  // A new account has no date of birth yet; people re-accepting changed terms already gave one.
+  const isNewAccount = !user?.birthDate;
   const [birthDate, setBirthDate] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const check = birthDate ? checkBirthDate(birthDate) : null;
   const accept = trpc.profile.acceptTerms.useMutation({
-    onSuccess: () => utils.auth.me.invalidate(),
+    onSuccess: () => {
+      if (isNewAccount) track("signup_complete");
+      return utils.auth.me.invalidate();
+    },
     onError: e => {
       if (e.message === "UNDER_18") { setBlocked(true); return; }
       toast.error(e.message || "Couldn't save. Try again.");
