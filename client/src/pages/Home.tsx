@@ -29,7 +29,8 @@ import InfoSheet from "@/components/InfoSheet";
 import GettingStarted from "@/components/GettingStarted";
 import InstallBanner from "@/components/InstallPrompt";
 import MealTile from "@/components/MealTile";
-import { REINTRO_GROUP_INFO, currentChallengeDay, type ReintroGroup } from "@shared/reintro";
+import ChallengeLink from "@/components/ChallengeLink";
+import { Activity, Utensils, Smile, Milk, Sprout } from "lucide-react";
 
 const container = {
   hidden: { opacity: 0 },
@@ -282,7 +283,7 @@ export default function Home() {
       <motion.div variants={container} initial="hidden" animate="show" className="px-4 pt-6 pb-4 max-w-lg mx-auto">
         <motion.div variants={item} className="mb-6">
           <p className="text-sm text-muted-foreground">{greeting}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}</p>
-          <h1 className="text-2xl tracking-tight mt-0.5">Your Gut Today</h1>
+          <h1 className="text-4xl tracking-tight mt-1">Your gut today</h1>
         </motion.div>
         <motion.div variants={item} className="tc tc-warm rounded-2xl p-6 border  shadow-sm">
           <p className="text-sm text-muted-foreground">Loading your latest meals, symptoms, and insights...</p>
@@ -322,6 +323,8 @@ export default function Home() {
   const recentMeals = allRecentMeals.filter((m) => !deletedIds.has(m.id));
   const recentSymptoms = data?.recentSymptoms ?? [];
   const topCorrelation = data?.topCorrelation;
+  const active = reintroQuery.data?.find(c => c.status === "active");
+  const Illustration = /\b(milk|lactose|yogurt|dairy)\b/i.test(topCorrelation?.trigger ?? "") ? Milk : Sprout;
 
   return (
     <>
@@ -332,7 +335,7 @@ export default function Home() {
             <p className="text-sm text-muted-foreground">
               {greeting}{user?.name ? `, ${user.name.split(" ")[0]}` : ""}
             </p>
-            <h1 className="text-2xl tracking-tight mt-0.5">Your Gut Today</h1>
+            <h1 className="text-4xl tracking-tight mt-1">Your gut today</h1>
           </div>
           <button
             type="button"
@@ -344,41 +347,41 @@ export default function Home() {
           </button>
         </motion.div>
 
-        <motion.div variants={item}><InstallBanner /></motion.div>
+        <motion.div variants={item} className="mb-4">
+          <Link href="/insights" className="flex gap-2 items-center rounded-3xl p-5 bg-primary/10 border border-primary/25 hover:border-primary/60">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
+                <Sparkles className="size-4" /> {topCorrelation ? "Possible pattern" : "Getting started"}
+              </p>
+              <h2 className="text-2xl mt-3 break-words first-letter:uppercase">
+                {topCorrelation ? topCorrelation.trigger + " & " + topCorrelation.symptom : "What follows your meals?"}
+              </h2>
+              <p className="text-sm mt-2 leading-relaxed">
+                {topCorrelation ? `You logged ${topCorrelation.symptom} after ${topCorrelation.hits} of ${topCorrelation.exposures} meals with ${topCorrelation.trigger}.` : "Log meals and how you feel afterward. We’ll compare foods that repeat across several days."}
+              </p>
+              <p className="text-sm font-semibold mt-3 text-primary">{topCorrelation ? "See comparison" : "How patterns work"} →</p>
+            </div>
+            <Illustration aria-hidden strokeWidth={1} className="w-1/5 h-auto text-primary/60" />
+          </Link>
+        </motion.div>
 
-        {(() => {
-          const active = reintroQuery.data?.find(c => c.status === "active");
-          if (!active) return null;
-          const info = REINTRO_GROUP_INFO[active.foodGroup as ReintroGroup];
-          const day = Math.min(3, currentChallengeDay(active.startedAt, Date.now(), new Date().getTimezoneOffset()));
-          const doses = active.doses as string[];
-          const pending = (active.checkIns ?? []).length < day;
-          return (
-            <motion.div variants={item} className="mb-4">
-              <Link href="/reintro">
-                <div className="rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground">Reintroduction · Day {day} of 3</p>
-                    <p className="text-sm font-medium">{info?.emoji} {doses[day - 1]} {active.testFood}</p>
-                  </div>
-                  <span className="text-xs font-semibold text-primary">{pending ? "Check in →" : "View →"}</span>
-                </div>
-              </Link>
-            </motion.div>
-          );
-        })()}
+        <motion.div variants={item} className="grid grid-cols-3 gap-2 mb-4">
+          {[
+            { label: "Log meal", Icon: Utensils, color: "text-primary", href: "/log?tab=food&add=meal" },
+            { label: "Log symptom", Icon: Activity, color: "text-coral", href: "/log?tab=symptoms&add=symptom" },
+            { label: "Feeling good", Icon: Smile, color: "text-sage-dark", href: "/log?tab=symptoms&add=positive" },
+          ].map(({ label, Icon, color, href }) => (
+            <Link key={label} href={href} className="flex flex-col justify-center items-center gap-2 text-center bg-card rounded-2xl border py-4 px-1 hover:border-primary/60">
+              <Icon aria-hidden className={"size-7 " + color} />
+              <span className="text-xs font-semibold">{label}</span>
+            </Link>
+          ))}
+        </motion.div>
 
+        {active && <ChallengeLink challenge={active} />}
         <motion.div variants={item}>
-          <TodayCard
-            meals={allRecentMeals.filter((m) => !deletedIds.has(m.id))}
-            symptoms={recentSymptoms}
-            reintroCheckInPending={(() => {
-              const active = reintroQuery.data?.find(c => c.status === "active");
-              if (!active) return false;
-              const day = Math.min(3, currentChallengeDay(active.startedAt, Date.now(), new Date().getTimezoneOffset()));
-              return (active.checkIns ?? []).length < day;
-            })()}
-          />
+          <TodayCard meals={recentMeals} symptoms={recentSymptoms} reintroCheckInPending={!!active} />
+          <InstallBanner />
         </motion.div>
 
         {/* Gut Score: symptoms in the last 7 days only. Empty until something is logged. */}
@@ -428,8 +431,8 @@ export default function Home() {
         </motion.div>
 
         <motion.div variants={item}>
-          <GettingStarted />
-          <FirstTriggerCard />
+          {!active && <GettingStarted />}
+          {reintroQuery.isSuccess && !active && <FirstTriggerCard />}
           <WeeklySummaryCard />
         </motion.div>
 
@@ -438,35 +441,7 @@ export default function Home() {
           <QuickSymptomLog onLogged={() => dashboard.refetch()} />
         </motion.div>
 
-        {/* Latest Discovery */}
-        {topCorrelation && (
-          <motion.div variants={item}>
-            <Link href="/insights">
-              <div className="bg-primary/5 border border-primary/15 rounded-2xl p-4 mb-4 cursor-pointer hover:bg-primary/8 transition-colors">
-                <div className="flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0 mt-0.5">
-                    <Sparkles className="w-4 h-4 text-primary" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-xs font-semibold text-primary uppercase tracking-wider">Discovery</p>
-                      <span className="text-[10px] text-muted-foreground">
-                        {formatTimeAgo(topCorrelation.discoveredAt)}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-foreground mt-1 leading-snug">
-                      {topCorrelation.trigger} → {topCorrelation.symptom}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                      {topCorrelation.recommendation}
-                    </p>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 mt-1" />
-                </div>
-              </div>
-            </Link>
-          </motion.div>
-        )}
+        <a className="block text-sm text-primary underline underline-offset-4 mb-5" href="mailto:support@triggerplate.com?subject=Triggerplate%20feedback">Send feedback</a>
 
         {/* Empty state */}
         {recentMeals.length === 0 && recentSymptoms.length === 0 && (

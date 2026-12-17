@@ -1,3 +1,5 @@
+import { ENV } from "../_core/env";
+import { firstVisit, firstVisitStyle } from "./firstVisit";
 import type { Express, Request, Response, NextFunction } from "express";
 import { COOKIE_NAME } from "@shared/const";
 import { POSTS, findPost } from "./posts";
@@ -19,18 +21,14 @@ const INVITE_SCRIPT = `<script>try{var u=new URL(location.href),c=(u.searchParam
 export function landingPage(): string {
   const body = `
 <main>
-<section class="hero wide">
-<h1>Track what you eat, take and feel. Find your possible triggers.</h1>
-<p class="lead">Triggerplate logs your meals, symptoms, doses, supplements, weight and labs in one place, then flags the foods that may be setting off your symptoms, using your own data.</p>
-<p><a class="btn" href="/auth">Start free</a> &nbsp; <a class="btn ghost" href="/blog">Read the guides</a> &nbsp; <a class="btn ghost" href="/foods">Food checker</a></p>
-<p class="note">Free beta. No credit card to start.</p>
-</section>
+${firstVisit(ENV.paywallEnabled)}
 
 <section class="wide">
+<h2>From meal to pattern</h2>
 <div class="shots">
-<figure><picture><source media="(prefers-color-scheme: dark)" srcset="/landing/scan-dark.webp"><img src="/landing/scan.webp" width="520" height="815" loading="lazy" alt="Scanning a meal photo in Triggerplate to list foods and possible hidden ingredients"></picture><figcaption>Snap a meal, confirm what you ate</figcaption></figure>
-<figure><picture><source media="(prefers-color-scheme: dark)" srcset="/landing/today-dark.webp"><img src="/landing/today.webp" width="520" height="920" loading="lazy" alt="Triggerplate Today view showing meals, symptoms, protein and water"></picture><figcaption>See your day, and a 7-day score based on your symptoms</figcaption></figure>
-<figure><picture><source media="(prefers-color-scheme: dark)" srcset="/landing/triggers-dark.webp"><img src="/landing/triggers.webp" width="520" height="645" loading="lazy" alt="Triggerplate list of possible food triggers with sample-size notes"></picture><figcaption>Possible triggers, with the uncertainty shown</figcaption></figure>
+<figure><img src="/landing/scan.webp" width="520" height="815" loading="lazy" alt="Reviewing suggested foods and possible hidden ingredients"><figcaption>Snap a meal and confirm the ingredients</figcaption></figure>
+<figure><img src="/landing/home-preview.webp" width="520" height="1125" loading="lazy" alt="Home shortcuts to log meals, symptoms and positive changes"><figcaption>Log how you feel, including good days</figcaption></figure>
+<figure><img src="/landing/insights-preview.webp" width="520" height="1125" loading="lazy" alt="Comparing bloating after meals with and without lactose"><figcaption>Compare patterns and check the evidence</figcaption></figure>
 </div>
 <p class="note" style="text-align:center">Screenshots show sample data.</p>
 </section>
@@ -60,7 +58,7 @@ export function landingPage(): string {
 </section>
 
 <section class="wide">
-<h2>Pricing</h2>
+${ENV.paywallEnabled ? "<h2>Pricing</h2>" : "<h2>Pricing after beta</h2><p>Premium features are open during beta. Daily scan limits still apply. These are the planned prices.</p>"}
 <div class="cards">
 <div class="card"><h3>Free</h3><p class="price">$0</p><p>Meal and symptom logging, trigger spotting, 5 scans a day.</p></div>
 <div class="card"><h3>Premium</h3><p class="price">$9.99<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, the doctor report, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
@@ -83,11 +81,11 @@ export function landingPage(): string {
 </section>
 </main>`;
   return render({
-    title: "Triggerplate: food, symptom and protocol tracker",
+    title: "Triggerplate | Food and symptom tracker",
     description: "Log meals, symptoms, doses, weight and labs in one place and find the foods that may be triggering your symptoms. Free to start.",
     path: "/",
     body,
-    head: INVITE_SCRIPT,
+    head: INVITE_SCRIPT + firstVisitStyle,
     jsonLd: [
       { "@context": "https://schema.org", "@type": "WebSite", name: "Triggerplate", url: siteUrl() + "/" },
       {
@@ -95,8 +93,10 @@ export function landingPage(): string {
         operatingSystem: "Web", url: siteUrl() + "/",
         offers: [
           { "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" },
-          { "@type": "Offer", price: "9.99", priceCurrency: "USD", name: "Premium monthly" },
-          { "@type": "Offer", price: "99", priceCurrency: "USD", name: "Premium annual" },
+          ...(ENV.paywallEnabled ? [
+            { "@type": "Offer", price: "9.99", priceCurrency: "USD", name: "Premium monthly" },
+            { "@type": "Offer", price: "99", priceCurrency: "USD", name: "Premium annual" },
+          ] : []),
         ],
       },
     ],

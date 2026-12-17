@@ -87,7 +87,7 @@ ${ld}
 <body>
 <header class="site"><div class="wide">
 <a class="logo" href="/">Triggerplate</a>
-<nav><a href="/foods">Food checker</a><a href="/blog">Blog</a><a href="/auth">Sign in</a></nav>
+<nav><a href="/foods">Food checker</a><a href="/blog">Blog</a><a href="/auth?mode=login">Sign in</a></nav>
 </div></header>
 ${tagSignupLinks(o.body)}
 <footer class="site"><div class="wide">

@@ -71,7 +71,7 @@ import {
 } from "@shared/reintro";
 import { buildFitnessSummary, DAY_MS } from "./fitness";
 import { findProduct } from "./productLookup";
-import { loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsights";
+import { LOOKBACK_DAYS, loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsights";
 import { ofMeals, pct } from "../shared/triggers";
 import { SITES, compoundKey, fmtMg } from "../shared/dose";
 import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "../shared/customSymptom";
@@ -1288,7 +1288,7 @@ export const appRouter = router({
         getReintroChallenges(ctx.user.id),
       ]);
       return {
-        mealCount, symptomCount,
+        mealCount, symptomCount, lookbackDays: LOOKBACK_DAYS,
         triggers: triggers.map(t => ({ ...t, key: triggerKey(t), confirmation: confirmationFor(t.names, challenges as FinishedChallenge[]) })),
       };
     }),
@@ -1359,6 +1359,7 @@ export const appRouter = router({
         recentSymptoms: allSymptoms.slice(0, 5),
         topCorrelation: top ? {
           trigger: top.names.join(" + "),
+          hits: top.hits, exposures: top.exposures,
           symptom: top.symptom.replace(/_/g, " "),
           discoveredAt: top.lastHitAt,
           recommendation: `${ofMeals(top.hits, top.exposures)} with this were followed by ${top.symptom.replace(/_/g, " ")} (${pct(top.rate)}, vs ${pct(top.otherRate)} otherwise).`,
