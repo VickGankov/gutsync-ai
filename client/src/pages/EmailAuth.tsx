@@ -65,7 +65,7 @@ function isReturning(): boolean {
 
 export default function EmailAuth() {
   const dark = useTheme().theme === 'dark';
-  const returning = useState(() => isReturning())[0];
+  const returning = useState(() => new URLSearchParams(window.location.search).get('mode') === 'login' || isReturning())[0];
   const [mode, setMode] = useState<'login' | 'signup'>(returning ? 'login' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -120,7 +120,7 @@ export default function EmailAuth() {
         {mode === 'login' ? 'Welcome back' : 'Create your account'}
       </h2>
       <p className="text-center text-sm text-muted-foreground mb-6">
-        {mode === 'login' ? 'Sign in to keep logging' : 'Free while in beta'}
+        {mode === 'login' ? 'Sign in to keep logging' : 'Free to start · No card required'}
       </p>
 
       {providers.data?.google && (

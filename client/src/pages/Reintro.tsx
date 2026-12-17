@@ -61,7 +61,9 @@ export default function Reintro() {
   const tzOffsetMinutes = useMemo(() => new Date().getTimezoneOffset(), []);
 
   const listQuery = trpc.reintro.list.useQuery(undefined, { enabled: isAuthenticated });
-  const refresh = () => utils.reintro.list.invalidate();
+  const refresh = () => Promise.all([
+    utils.reintro.list.invalidate(), utils.insights.triggers.invalidate(), utils.insights.firstTrigger.invalidate(),
+  ]).then(() => undefined);
   const start = trpc.reintro.start.useMutation({ onSuccess: refresh });
   const checkIn = trpc.reintro.checkIn.useMutation({ onSuccess: refresh });
   const abandon = trpc.reintro.abandon.useMutation({ onSuccess: refresh });
@@ -92,6 +94,12 @@ export default function Reintro() {
     const g = new URLSearchParams(window.location.search).get("group");
     if (g && !active && (REINTRO_GROUPS as readonly string[]).includes(g)) openSetup(g as ReintroGroup);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listQuery.isSuccess]);
+
+  useEffect(() => {
+    if (listQuery.isSuccess && new URLSearchParams(window.location.search).get("view") === "map") {
+      document.getElementById("tolerance-map")?.scrollIntoView({ block: "start" });
+    }
   }, [listQuery.isSuccess]);
 
   const lastFinishedAt = completed[0]?.finishedAt ?? null;
@@ -333,7 +341,7 @@ export default function Reintro() {
 
       <Card>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold">Your tolerance map</h2>
+          <h2 id="tolerance-map" className="scroll-mt-8 text-sm font-semibold">Your tolerance map</h2>
           {completed.length > 0 && (
             <button onClick={shareSummary} className="text-xs text-primary flex items-center gap-1 underline decoration-primary/30 underline-offset-4">
               <Share2 className="w-3.5 h-3.5" /> Share

@@ -134,6 +134,19 @@ export default function Log() {
     }
   };
   const [showLogger, setShowLogger] = useState(false);
+  // Consume Home shortcuts once so reload and Back do not reopen a closed form.
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const add = params.get("add");
+    if (!add) return;
+    if (add === "meal") setShowMeal(true);
+    if (add === "symptom" || add === "positive") {
+      setLogMode(add === "positive" ? "positive" : "negative");
+      setShowLogger(true);
+    }
+    params.delete("add");
+    navigate(location + "?" + params.toString(), { replace: true });
+  }, [search, location, navigate]);
   const [showMeal, setShowMeal] = useState(false);
   const [logMode, setLogMode] = useState<'negative' | 'positive'>('negative');
   const [selectedType, setSelectedType] = useState<SymptomType | null>(null);

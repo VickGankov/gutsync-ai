@@ -44,13 +44,13 @@ const TONE = {
 
 function Tile({ href, icon, value, unit, label, progress, tone }: { href: string; icon: React.ReactNode; value: string; unit?: string; label: string; progress?: number; tone: string }) {
   return (
-    <Link href={href} className="min-w-0 block">
-      <div className="rounded-2xl px-3 py-2.5 active:scale-95 transition-transform cursor-pointer" style={{ background: `color-mix(in oklch, ${tone} 16%, transparent)` }}>
+    <Link href={href} className={unit ? "col-span-2 block" : "min-w-0 block"}>
+      <div className={unit ? "grid grid-cols-[1fr_auto] items-center py-1 [&>div:last-child]:col-span-2" : "rounded-2xl px-3 py-2.5"} style={unit ? undefined : { background: `color-mix(in oklch, ${tone} 16%, transparent)` }}>
         <div className="flex items-center gap-1.5 [&_svg]:hidden">
           {icon}<span className="h-1.5 w-1.5 rounded-full shrink-0" style={{ background: tone }} />
-          <span className="text-[10px] uppercase tracking-wide font-medium truncate text-white/70">{label}</span>
+          <span className="text-sm font-medium text-white/90">{label}</span>
         </div>
-        <p className="text-lg font-display text-white mt-0.5 whitespace-nowrap">{value}{unit && <span className="text-xs font-sans text-white/60 ml-1">{unit}</span>}</p>
+        <p className="text-base text-white mt-0.5">{value}{unit && <span className="text-xs font-sans text-white/60 ml-1">{unit}</span>}</p>
         {progress !== undefined && (
           <div className="mt-1.5 h-1.5 rounded-full bg-white/15 overflow-hidden">
             <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%`, background: tone }} />
@@ -99,8 +99,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
   }
 
   const nudgeText =
-    s.nudge.kind === "reintro" ? "Check in on your reintroduction test"
-    : s.nudge.kind === "meal" ? "Log what you've eaten"
+    s.nudge.kind === "meal" ? "Log what you've eaten"
     : s.nudge.kind === "feeling" ? "How are you feeling since your last meal?"
     : s.nudge.kind === "protein" ? `${s.nudge.remainingG} g of protein to go`
     : null;
@@ -111,7 +110,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
     >
       <Activity aria-hidden className="absolute -right-4 -top-4 w-28 h-28 text-white/5 rotate-12" />
       <p className="text-[11px] uppercase tracking-wider font-medium text-white/60">
-        Today · {d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
+        Today so far · {d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}
       </p>
       <p className="font-display text-lg leading-snug text-white mt-1.5 relative">
         {headline} {lastMealText && <span className="text-white/60 text-sm font-sans">{lastMealText}</span>}
@@ -200,7 +199,7 @@ export default function TodayCard({ meals, symptoms, reintroCheckInPending }: Pr
         </div>
       )}
 
-      {s.nudge.href && nudgeText ? (
+      {reintroCheckInPending ? null : s.nudge.href && nudgeText ? (
         <Link href={s.nudge.href}>
           <div className="mt-3 flex items-center justify-between rounded-2xl bg-volt text-volt-foreground px-4 py-3 active:scale-[0.98] transition-transform cursor-pointer relative">
             <span className="text-sm font-medium">{nudgeText}</span>

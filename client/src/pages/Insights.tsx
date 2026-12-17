@@ -1,10 +1,12 @@
 // Triggerplate — Insights Page
 // Triggers are found by counting (shared/triggers.ts). The AI only explains a pattern, on demand.
 
+import ChallengeLink from "@/components/ChallengeLink";
+import { patternAction } from "@shared/patternAction";
 import DoctorReportCard from "@/components/DoctorReportCard";
 import InfoSheet from "@/components/InfoSheet";
 import { motion } from "framer-motion";
-import { Sparkles, TrendingUp, AlertTriangle, Lightbulb, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
+import { Sparkles, TrendingUp, AlertTriangle, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -87,13 +89,13 @@ function StatusChip({ c }: { c?: Confirmation | null }) {
   if (c?.state === "tolerated") {
     return (
       <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-sage-light/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sage-dark">
-        Matches your {c.label} test · you tolerated it
+        You tolerated {c.label} in your test
       </p>
     );
   }
   return (
-    <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-      Possible · not confirmed
+    <p className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
+      <Sparkles className="size-4" /> Possible pattern
     </p>
   );
 }
@@ -114,19 +116,34 @@ function CommonRow({ t }: { t: TriggerData }) {
 
 const SAMPLE_TEXT = {
   small: "Small sample, so treat this loosely.",
-  fair: "Fair sample, still worth testing before you rely on it.",
+  fair: "Fair sample. The pattern may change with more entries.",
   larger: "Larger sample, but still not proof.",
 } as const;
 
-function TriggerCard({ t }: { t: TriggerData }) {
+function Comparison({ label, hits, count, other = false }: { label: string; hits: number; count: number; other?: boolean }) {
+  if (!count) return <p className="text-sm text-muted-foreground">No other meals to compare yet.</p>;
+  const percentage = pct(hits / count);
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap justify-between gap-1 text-sm font-semibold">
+        <span className="break-words min-w-0">{label}</span>
+        <span className="tabular-nums">{hits} of {count} · {percentage}</span>
+      </div>
+      <div aria-hidden className="mt-2 h-3 bg-muted rounded-full overflow-hidden">
+        <div className={other ? "h-full rounded-full bg-violet-400" : "h-full rounded-full bg-primary"} style={{ width: percentage }} />
+      </div>
+    </div>
+  );
+}
+
+function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string | null }) {
   const [open, setOpen] = useState(false);
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const explain = trpc.insights.explain.useMutation({ onSuccess: setExplanation });
 
-  const tone = t.rate >= 0.75 ? { bg: "bg-coral-light/50", text: "text-coral" }
-    : t.rate >= 0.5 ? { bg: "bg-sand/60", text: "text-sand-dark" }
-    : { bg: "bg-sage-light/40", text: "text-sage-dark" };
-
+  const action = patternAction(t.names, t.confirmation, activeGroup);
+  const foods = t.names.join(" + ");
+  const symptom = getSymptomLabel(t.symptom);
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -134,36 +151,28 @@ function TriggerCard({ t }: { t: TriggerData }) {
   };
 
   return (
-    <motion.div variants={item} className="tc tc-symptoms rounded-2xl border  shadow-sm overflow-hidden">
-      <div className="p-4">
+    <motion.div variants={item} className="bg-card rounded-3xl border shadow-sm overflow-hidden">
+      <div className="p-5">
         <StatusChip c={t.confirmation} />
-        <div className="flex items-start gap-3">
-          <div className={`w-14 h-14 rounded-2xl ${tone.bg} flex flex-col items-center justify-center shrink-0`}>
-            <span className={`text-base font-bold font-mono leading-none ${tone.text}`}>{pct(t.rate)}</span>
-            <span className="text-[9px] text-muted-foreground mt-1">of meals</span>
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-semibold text-foreground">{t.names.join(" + ")}</span>
-              <ArrowRight className="w-3 h-3 text-muted-foreground" />
-              <span className="text-sm font-medium text-coral">{getSymptomEmoji(t.symptom)} {getSymptomLabel(t.symptom)}</span>
-            </div>
-            <p className="text-xs text-foreground mt-1">
-              Followed {ofMeals(t.hits, t.exposures)}, within 6 h
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              {t.otherMeals > 0 ? `vs ${pct(t.otherRate)} after other meals` : "no other meals to compare yet"}
-              {t.hits > 0 && ` · avg severity ${t.avgSeverity}/5`}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Seen on {t.days} day{t.days === 1 ? "" : "s"}. With this many meals, the real rate could be anywhere from {pct(t.rateLow)} to {pct(t.rateHigh)}. {SAMPLE_TEXT[sampleLabel(t.exposures)]}
-            </p>
-          </div>
+        <h3 className="text-2xl break-words first-letter:uppercase">{foods} &amp; {symptom.toLowerCase()}</h3>
+        <p className="text-sm text-muted-foreground mt-2">How often you logged {symptom.toLowerCase()} within 6 hours of a meal</p>
+        <Comparison label={"With " + foods} hits={t.hits} count={t.exposures} />
+        <Comparison label="Other meals" hits={t.otherHits} count={t.otherMeals} other />
+        <div className="mt-5 pt-4 border-t">
+          <p className="font-semibold text-sm">{sampleLabel(t.exposures) !== "larger" ? "Limited evidence" : "What the numbers mean"}</p>
+          <p className="text-sm mt-1 text-muted-foreground">
+            Based on {t.exposures} meals across {t.days} days. Other ingredients may play a role.
+          </p>
+          <details className="mt-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer py-2">Sample size and uncertainty</summary>
+            Estimated range {pct(t.rateLow)} to {pct(t.rateHigh)}. {SAMPLE_TEXT[sampleLabel(t.exposures)]}
+            {t.hits > 0 && " Average severity " + t.avgSeverity + "/5."}
+          </details>
         </div>
 
         {t.hitsNearDose > 0 && t.hitsNearDose / t.hits >= 0.5 && (
           <p className="mt-2 text-[11px] text-coral">
-            💉 {t.hitsNearDose} of these {t.hits} came within 3 days of a logged dose{t.nearDoseNames && t.nearDoseNames.length > 0 ? ` (${t.nearDoseNames.slice(0, 3).join(", ")})` : ""}, so the dose may be the cause rather than the food.
+            💉 {t.hitsNearDose} of these {t.hits} came within 3 days of a logged dose{t.nearDoseNames && t.nearDoseNames.length > 0 ? ` (${t.nearDoseNames.slice(0, 3).join(", ")})` : ""}, so the timing makes this pattern harder to interpret.
           </p>
         )}
 
@@ -173,9 +182,11 @@ function TriggerCard({ t }: { t: TriggerData }) {
           </p>
         )}
 
-        <button onClick={toggle} className="mt-3 text-xs text-primary font-medium hover:underline">
-          {open ? "Hide" : "What this means & what to do"}
-        </button>
+        <div className="flex flex-wrap gap-x-5 items-center text-sm text-primary font-semibold">
+          <Link href="/log?tab=food" className="py-2">Review meal log →</Link>
+          <button onClick={toggle} aria-expanded={open} className="py-2">{open ? "Hide explanation" : "Explain pattern"}</button>
+        </div>
+        {action && <Link className="block py-2 text-sm underline underline-offset-4" href={action.href}>{action.label}</Link>}
 
         {open && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-3 space-y-2.5">
@@ -211,16 +222,6 @@ function TriggerCard({ t }: { t: TriggerData }) {
                     <p className="text-xs text-foreground leading-relaxed">{explanation.confidence}</p>
                   </div>
                 </div>
-                <div className="bg-primary/5 border border-primary/15 rounded-xl p-3 flex gap-2">
-                  <Lightbulb className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-semibold text-primary mb-1">Next step</p>
-                    <p className="text-xs text-foreground leading-relaxed">{explanation.nextStep}</p>
-                    <Link href="/reintro" className="inline-flex items-center gap-1 mt-1.5 text-[11px] text-primary font-medium hover:underline">
-                      <FlaskConical className="w-3 h-3" /> Test it in the Reintroduction challenge
-                    </Link>
-                  </div>
-                </div>
                 {explanation.seeProfessional && (
                   <div className="bg-coral-light/30 rounded-xl p-3 flex gap-2">
                     <Stethoscope className="w-4 h-4 text-coral shrink-0 mt-0.5" />
@@ -238,6 +239,9 @@ function TriggerCard({ t }: { t: TriggerData }) {
 
 export default function Insights() {
   const { isAuthenticated } = useAuth();
+  const challenges = trpc.reintro.list.useQuery(undefined, { enabled: isAuthenticated });
+  const active = challenges.data?.find(c => c.status === "active");
+  const activeGroup = challenges.isSuccess ? active?.foodGroup ?? null : undefined;
   const triggersQuery = trpc.insights.triggers.useQuery(undefined, { enabled: isAuthenticated });
   const mealsQuery = trpc.meals.list.useQuery({ limit: 50 }, { enabled: isAuthenticated });
   const symptomsQuery = trpc.symptoms.list.useQuery({ limit: 50 }, { enabled: isAuthenticated });
@@ -292,25 +296,10 @@ export default function Insights() {
       {/* Header */}
       <motion.div variants={item} className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl tracking-tight">Insights</h1>
-          <p className="text-sm text-muted-foreground mt-1">Patterns found by counting your own meals and symptoms</p>
+          <h1 className="text-4xl tracking-tight">Insights</h1>
+          <p className="text-sm text-muted-foreground mt-1">Food patterns {triggersQuery.data && `· Last ${triggersQuery.data.lookbackDays} days`}</p>
         </div>
-      </motion.div>
-
-      {/* Reintroduction challenge entry */}
-      <motion.div variants={item} className="mb-6">
-        <Link href="/reintro">
-          <div className="tc tc-labs rounded-2xl p-4 border  shadow-sm flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <FlaskConical className="w-5 h-5 text-primary" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-medium">Reintroduction challenge</p>
-              <p className="text-xs text-muted-foreground">Test FODMAP groups one at a time and build your tolerance map</p>
-            </div>
-            <ArrowRight className="w-4 h-4 text-muted-foreground" />
-          </div>
-        </Link>
+        <InfoSheet topic="triggers" />
       </motion.div>
 
       {/* Loading */}
@@ -324,14 +313,10 @@ export default function Insights() {
       {!isLoading && (
         <>
           <motion.div variants={item} className="mb-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <h2 className="text-lg">Possible Triggers</h2>
-              <InfoSheet topic="triggers" />
-            </div>
+            <h2 className="sr-only">Food patterns</h2>
             {triggers.length > 0 ? (
               <div className="space-y-3">
-                {triggers.map(t => <TriggerCard key={t.key} t={t} />)}
+                {triggers.map(t => <TriggerCard key={t.key} t={t} activeGroup={activeGroup} />)}
               </div>
             ) : (
               <div className="tc tc-warm rounded-2xl p-6 border  shadow-sm text-center">
@@ -342,6 +327,15 @@ export default function Insights() {
                 </p>
               </div>
             )}
+            <div className="mt-4">
+              {active && <ChallengeLink challenge={active} />}
+              <Link href="/reintro?view=map" className="flex items-center gap-3 p-4 rounded-2xl bg-card border">
+                <FlaskConical aria-hidden className="size-5 text-primary" />
+                <span className="flex-1 font-display text-xl">Your tolerance map</span>
+                <ArrowRight aria-hidden className="size-4" />
+              </Link>
+              {!active && <Link href="/reintro" className="block text-primary py-3 text-sm">Explore reintroduction challenges →</Link>}
+            </div>
             {watching.length > 0 && (
               <div className="mt-5">
                 <div className="flex items-center gap-2 mb-2">
