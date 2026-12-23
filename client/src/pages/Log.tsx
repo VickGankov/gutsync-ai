@@ -1,7 +1,7 @@
 // Log: Food and Symptoms tabs, day by day. Each meal shows the symptoms that followed it,
 // and each symptom shows the meal it followed (see shared/timeline.ts).
 
-import ManualMealSheet from "@/components/ManualMealSheet";
+import { openMealCapture } from "@/lib/captureBus";
 import { invalidateToday } from "@/lib/invalidateToday";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
@@ -15,6 +15,8 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import SeverityBubble from "@/components/SeverityBubble";
+import OnsetField, { onsetToMs } from "@/components/OnsetField";
+import { checkOnset } from "@shared/onset";
 import ReminderBell from "@/components/ReminderBell";
 import MealTile from "@/components/MealTile";
 import type { FoodItem } from "@/lib/store";
@@ -45,6 +47,9 @@ const NEGATIVE_SYMPTOMS: { type: SymptomType; emoji: string; label: string }[] =
   { type: 'jitteriness', emoji: '🫨', label: 'Jitteriness' },
   { type: 'other_symptom', emoji: '✏️', label: 'Other' },
 ];
+
+/** Shown first. Everything else sits behind "More symptoms". */
+const COMMON_SYMPTOMS: SymptomType[] = ['bloating', 'abdominal_pain', 'gas', 'nausea', 'diarrhea', 'constipation', 'acid_reflux', 'fatigue', 'other_symptom'];
 
 const POSITIVE_OUTCOMES: { type: SymptomType; emoji: string; label: string }[] = [
   { type: 'energy_boost', emoji: '⚡', label: 'Energy Boost' },
@@ -139,7 +144,7 @@ export default function Log() {
     const params = new URLSearchParams(search);
     const add = params.get("add");
     if (!add) return;
-    if (add === "meal") setShowMeal(true);
+    if (add === "meal") openMealCapture();
     if (add === "symptom" || add === "positive") {
       setLogMode(add === "positive" ? "positive" : "negative");
       setShowLogger(true);
@@ -147,8 +152,9 @@ export default function Log() {
     params.delete("add");
     navigate(location + "?" + params.toString(), { replace: true });
   }, [search, location, navigate]);
-  const [showMeal, setShowMeal] = useState(false);
   const [logMode, setLogMode] = useState<'negative' | 'positive'>('negative');
+  const [onset, setOnset] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const [selectedType, setSelectedType] = useState<SymptomType | null>(null);
   const [severity, setSeverity] = useState(3);
   const [customLabel, setCustomLabel] = useState("");
@@ -211,8 +217,11 @@ export default function Log() {
   const handleLogSymptom = () => {
     if (!selectedType) return;
     if (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel)) return;
+    const at = onsetToMs(onset);
+    const onsetError = at === undefined ? null : checkOnset(at, Date.now());
+    if (onsetError) return toast.error(onsetError);
     logSymptom.mutate(
-      { type: selectedType, severity, source: "manual", ...(isCustomSymptomType(selectedType) ? { customLabel: cleanCustomLabel(customLabel) ?? undefined } : {}) },
+      { type: selectedType, severity, source: "manual", ...(at !== undefined ? { loggedAt: at } : {}), ...(isCustomSymptomType(selectedType) ? { customLabel: cleanCustomLabel(customLabel) ?? undefined } : {}) },
       {
         onSuccess: () => {
           const label = getSymptomLabel(selectedType, cleanCustomLabel(customLabel));
@@ -226,6 +235,8 @@ export default function Log() {
           setSelectedType(null);
           setSeverity(3);
           setCustomLabel("");
+          setOnset(null);
+          setShowMore(false);
         },
         onError: () => {
           toast.error("Failed to log symptom");
@@ -246,7 +257,7 @@ export default function Log() {
         </div>
         <div className="flex gap-2 shrink-0">
           <Button
-            onClick={() => setShowMeal(true)}
+            onClick={openMealCapture}
             variant="outline"
             className="rounded-xl h-10 gap-1.5 px-3"
             size="sm"
@@ -265,8 +276,6 @@ export default function Log() {
           </Button>
         </div>
       </motion.div>
-
-      <ManualMealSheet open={showMeal} onClose={() => setShowMeal(false)} onSaved={() => switchTab("food")} />
 
       {/* Food / Symptoms switch */}
       <motion.div variants={item} className="flex p-1 mb-5 rounded-2xl bg-muted/70">
@@ -322,7 +331,7 @@ export default function Log() {
                 {logMode === 'negative' ? 'What symptoms are you experiencing?' : 'What positive changes did you notice?'}
               </p>
               <div className="grid grid-cols-3 gap-2 mb-4">
-                {(logMode === 'negative' ? NEGATIVE_SYMPTOMS : POSITIVE_OUTCOMES).map((opt) => (
+                {(logMode === 'negative' ? NEGATIVE_SYMPTOMS.filter(o => showMore || COMMON_SYMPTOMS.includes(o.type) || o.type === selectedType) : POSITIVE_OUTCOMES).map((opt) => (
                   <button
                     key={opt.type}
                     onClick={() => setSelectedType(opt.type)}
@@ -339,6 +348,12 @@ export default function Log() {
                   </button>
                 ))}
               </div>
+
+              {logMode === 'negative' && !showMore && (
+                <button type="button" onClick={() => setShowMore(true)} className="-mt-2 mb-4 w-full text-center text-xs font-medium text-primary">
+                  More symptoms ({NEGATIVE_SYMPTOMS.length - COMMON_SYMPTOMS.length})
+                </button>
+              )}
 
               {selectedType && isCustomSymptomType(selectedType) && (
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4">
@@ -398,26 +413,29 @@ export default function Log() {
                 </motion.div>
               )}
 
-              {selectedType && (
-                <Button
-                  className={`w-full rounded-xl h-11 ${
-                    logMode === 'positive'
-                      ? 'bg-primary hover:bg-primary/90'
-                      : 'bg-primary hover:bg-primary/90'
-                  }`}
-                  onClick={handleLogSymptom}
-                  disabled={logSymptom.isPending || (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel))}
-                >
-                  {logSymptom.isPending ? (
-                    <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                  ) : null}
-                  Log {getSymptomLabel(selectedType, cleanCustomLabel(customLabel))}
-                </Button>
-              )}
+              {selectedType && <OnsetField value={onset} onChange={setOnset} />}
+
+              {selectedType && <div className="h-16" aria-hidden />}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* The save button floats above the nav so it never scrolls out of reach. */}
+      {showLogger && selectedType && (
+        <div className="fixed inset-x-0 z-40 px-4 pointer-events-none" style={{ bottom: "calc(5.75rem + env(safe-area-inset-bottom))" }}>
+          <div className="max-w-lg mx-auto pointer-events-auto">
+            <Button
+              className="w-full rounded-xl h-12 shadow-lg"
+              onClick={handleLogSymptom}
+              disabled={logSymptom.isPending || (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel))}
+            >
+              {logSymptom.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Log {getSymptomLabel(selectedType, cleanCustomLabel(customLabel))}
+            </Button>
+          </div>
+        </div>
+      )}
 
 
 
@@ -538,6 +556,8 @@ export default function Log() {
         hideScale={!!editing && POSITIVE_OUTCOMES.some(o => o.type === editing.type)}
         busy={updateSymptom.isPending || deleteSymptom.isPending}
         onSelect={(level) => editing && updateSymptom.mutate({ id: editing.id, severity: level })}
+        onsetMs={editing?.loggedAt}
+        onOnsetSave={(ms) => editing && updateSymptom.mutate({ id: editing.id, loggedAt: ms })}
         onDelete={() => editing && deleteSymptom.mutate({ id: editing.id })}
         onClose={() => setEditingId(null)}
       />

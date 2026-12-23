@@ -163,7 +163,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
   }, []);
 
   const cycleFodmap = useCallback((idx: number) => {
-    const cycle: FoodItem["fodmap"][] = ["low", "moderate", "high"];
+    const cycle: FoodItem["fodmap"][] = ["low", "moderate", "high", "unknown"];
     setFoods((prev) =>
       prev.map((f, i) =>
         i === idx
@@ -176,6 +176,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
   const fodmapColor = (level: string) => {
     if (level === "high") return "bg-coral-light/60 text-coral";
     if (level === "moderate") return "bg-amber-100 text-amber-700";
+    if (level === "unknown") return "bg-muted text-muted-foreground";
     return "bg-sage-light/60 text-sage-dark";
   };
 
@@ -184,9 +185,11 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
   const emoji = foodEmoji(foods.map((f) => f.name));
   const TypeIcon = TYPE_ICON[mealType];
   // The meal badge is the highest level among its foods, using the same words as each food's chip.
-  const mealLevel: "high" | "moderate" | "low" | null = foods.length === 0 ? null
+  // Foods without a rating don't count as low: a meal with nothing rated stays "not rated".
+  const mealLevel: "high" | "moderate" | "low" | "unknown" | null = foods.length === 0 ? null
     : foods.some((f) => f.fodmap === "high") ? "high"
-    : foods.some((f) => f.fodmap === "moderate") ? "moderate" : "low";
+    : foods.some((f) => f.fodmap === "moderate") ? "moderate"
+    : foods.every((f) => f.fodmap === "unknown") ? "unknown" : "low";
 
   // Reset confirm delete when tile collapses
   useEffect(() => {
@@ -236,7 +239,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
           {mealLevel && (
             <div className="flex flex-wrap gap-1 mt-1">
               <span className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${fodmapColor(mealLevel)}`}>
-                {mealLevel} sensitivity
+                {mealLevel === "unknown" ? "FODMAP not rated" : `Estimated ${mealLevel} FODMAP`}
               </span>
               {flagged.length > 0 && (
                 <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -277,13 +280,13 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
                           </span>
                         ))}
                         <span className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${fodmapColor(f.fodmap)}`}>
-                          {f.fodmap}
+                          {f.fodmap === "unknown" ? "unrated" : f.fodmap}
                         </span>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setShowExplanation(showExplanation === f.name ? null : f.name); }}
                           className="w-4 h-4 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                          title="Why this classification?"
+                          title="Where does this rating come from?"
                         >
                           <Info className="w-3 h-3" />
                         </button>
@@ -292,7 +295,8 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
                     <IngredientsDisclosure food={f} />
                     {showExplanation === f.name && (
                       <p className="text-[11px] text-muted-foreground mt-1 ml-0.5 leading-relaxed bg-muted/50 rounded-lg px-2.5 py-1.5">
-                        {getFODMAPExplanation(f.name, f.fodmap as "low" | "moderate" | "high")}
+                        {f.fodmap === "unknown" ? "" : "A general FODMAP estimate for this food, not a result from your own history. "}
+                        {getFODMAPExplanation(f.name, f.fodmap)}
                       </p>
                     )}
                   </div>

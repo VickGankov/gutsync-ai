@@ -8,7 +8,7 @@ import { trpc } from "@/lib/trpc";
 import { invalidateToday } from "@/lib/invalidateToday";
 
 type MealType = "breakfast" | "lunch" | "dinner" | "snack";
-type Level = "low" | "moderate" | "high";
+type Level = "unknown" | "low" | "moderate" | "high";
 interface Row { name: string; level: Level; contains: string; protein: string; fiber: string; open: boolean }
 
 const MEAL_TYPES: { id: MealType; label: string }[] = [
@@ -16,10 +16,10 @@ const MEAL_TYPES: { id: MealType; label: string }[] = [
   { id: "dinner", label: "Dinner" }, { id: "snack", label: "Snack" },
 ];
 const LEVELS: { id: Level; label: string }[] = [
-  { id: "low", label: "Low" }, { id: "moderate", label: "Moderate" }, { id: "high", label: "High" },
+  { id: "unknown", label: "Unknown" }, { id: "low", label: "Low" }, { id: "moderate", label: "Moderate" }, { id: "high", label: "High" },
 ];
 
-const emptyRow = (): Row => ({ name: "", level: "low", contains: "", protein: "", fiber: "", open: false });
+const emptyRow = (): Row => ({ name: "", level: "unknown", contains: "", protein: "", fiber: "", open: false });
 
 function toLocalInput(ms: number) {
   const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
@@ -92,7 +92,7 @@ export default function ManualMealSheet({ open, onClose, onSaved }: { open: bool
           <h2 className="text-lg font-semibold">Add a meal</h2>
           <button onClick={onClose} aria-label="Close" className="p-1 text-muted-foreground"><X className="w-5 h-5" /></button>
         </div>
-        <p className="text-xs text-muted-foreground mb-4">Entered by hand, nothing is analyzed. FODMAP level and ingredients are your call.</p>
+        <p className="text-xs text-muted-foreground mb-4">Entered by hand, nothing is analyzed. Leave the FODMAP level on Unknown if you are not sure.</p>
 
         <div className="flex gap-2 mb-4 flex-wrap">
           {MEAL_TYPES.map(m => <button key={m.id} onClick={() => setMealType(m.id)} className={chip(mealType === m.id)}>{m.label}</button>)}

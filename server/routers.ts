@@ -27,7 +27,7 @@ import {
   getMealsInRange,
   createSymptom,
   getSymptomsByUser,
-  updateSymptomSeverity,
+  updateSymptomFields,
   deleteSymptom,
   getFoodFactsByKeys, getProductCache, saveProductCache,
   saveFoodFacts,
@@ -71,10 +71,11 @@ import {
 } from "@shared/reintro";
 import { buildFitnessSummary, DAY_MS } from "./fitness";
 import { findProduct } from "./productLookup";
-import { LOOKBACK_DAYS, loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsights";
+import { LOOKBACK_DAYS, loadTriggerMeals, loadTriggers, getOrCreateExplanation, triggerKey } from "./triggerInsights";
 import { ofMeals, pct } from "../shared/triggers";
 import { SITES, compoundKey, fmtMg } from "../shared/dose";
 import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "../shared/customSymptom";
+import { checkOnset } from "../shared/onset";
 import { CALORIE_TARGET_MAX, CALORIE_TARGET_MIN } from "../shared/calories";
 import { calorieInsights } from "../shared/calorieInsights";
 import { minGapDays, describeSchedule, parseSchedule, type Schedule } from "../shared/doseSchedule";
@@ -447,7 +448,7 @@ export const appRouter = router({
         foods: z.array(z.object({
           name: z.string(),
           category: z.enum(["protein", "carb", "fat", "vegetable", "fruit", "dairy", "grain", "other"]),
-          fodmap: z.enum(["low", "moderate", "high"]),
+          fodmap: z.enum(["low", "moderate", "high", "unknown"]),
           hiddenIngredients: z.array(z.string()),
           proteinGrams: z.number().min(0).max(500).optional(),
           fiberGrams: z.number().min(0).max(200).optional(),
@@ -485,7 +486,7 @@ export const appRouter = router({
         foods: z.array(z.object({
           name: z.string(),
           category: z.enum(["protein", "carb", "fat", "vegetable", "fruit", "dairy", "grain", "other"]),
-          fodmap: z.enum(["low", "moderate", "high"]),
+          fodmap: z.enum(["low", "moderate", "high", "unknown"]),
           hiddenIngredients: z.array(z.string()),
           proteinGrams: z.number().min(0).max(500).optional(),
           fiberGrams: z.number().min(0).max(200).optional(),
@@ -528,8 +529,13 @@ export const appRouter = router({
         severity: z.number().min(1).max(5),
         source: z.enum(["manual"]).optional(),
         notes: z.string().optional(),
+        /** When it started. Defaults to now. */
+        loggedAt: z.number().int().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
+        const now = Date.now();
+        const onsetError = input.loggedAt === undefined ? null : checkOnset(input.loggedAt, now);
+        if (onsetError) throw new TRPCError({ code: "BAD_REQUEST", message: onsetError });
         // A custom type needs a usable name; a preset type never carries one.
         const customLabel = isCustomSymptomType(input.type) ? cleanCustomLabel(input.customLabel) : null;
         if (isCustomSymptomType(input.type) && !customLabel) {
@@ -542,15 +548,26 @@ export const appRouter = router({
           severity: input.severity,
           source: input.source ?? "manual",
           notes: input.notes ?? null,
-          loggedAt: Date.now(),
+          loggedAt: Math.min(input.loggedAt ?? now, now),
         });
         return { id: symptomId };
       }),
 
     update: protectedProcedure
-      .input(z.object({ id: z.number().int(), severity: z.number().int().min(1).max(5) }))
+      .input(z.object({
+        id: z.number().int(),
+        severity: z.number().int().min(1).max(5).optional(),
+        /** When it started. */
+        loggedAt: z.number().int().optional(),
+      }).refine(v => v.severity !== undefined || v.loggedAt !== undefined, { message: "Nothing to update" }))
       .mutation(async ({ ctx, input }) => {
-        await updateSymptomSeverity(ctx.user.id, input.id, input.severity);
+        const now = Date.now();
+        const onsetError = input.loggedAt === undefined ? null : checkOnset(input.loggedAt, now);
+        if (onsetError) throw new TRPCError({ code: "BAD_REQUEST", message: onsetError });
+        await updateSymptomFields(ctx.user.id, input.id, {
+          ...(input.severity !== undefined ? { severity: input.severity } : {}),
+          ...(input.loggedAt !== undefined ? { loggedAt: Math.min(input.loggedAt, now) } : {}),
+        });
         return { success: true } as const;
       }),
 
@@ -1292,6 +1309,11 @@ export const appRouter = router({
         triggers: triggers.map(t => ({ ...t, key: triggerKey(t), confirmation: confirmationFor(t.names, challenges as FinishedChallenge[]) })),
       };
     }),
+
+    /** The meals behind one comparison card, including meals with no symptom logged. */
+    triggerMeals: protectedProcedure
+      .input(z.object({ name: z.string().trim().min(1).max(120), symptom: z.string().trim().min(1).max(40) }))
+      .query(async ({ ctx, input }) => ({ lookbackDays: LOOKBACK_DAYS, rows: await loadTriggerMeals(ctx.user.id, input.name, input.symptom) })),
 
     /** Where the person is on the way to a first confirmed trigger, and the one next step. */
     firstTrigger: protectedProcedure

@@ -30,6 +30,8 @@ import GettingStarted from "@/components/GettingStarted";
 import InstallBanner from "@/components/InstallPrompt";
 import MealTile from "@/components/MealTile";
 import ChallengeLink from "@/components/ChallengeLink";
+import { openMealCapture } from "@/lib/captureBus";
+import { currentChallengeDay } from "@shared/reintro";
 import { Activity, Utensils, Smile, Milk, Sprout } from "lucide-react";
 
 const container = {
@@ -324,6 +326,8 @@ export default function Home() {
   const recentSymptoms = data?.recentSymptoms ?? [];
   const topCorrelation = data?.topCorrelation;
   const active = reintroQuery.data?.find(c => c.status === "active");
+  // Only a check-in that is actually due replaces the Today nudge; once it's done, the usual nudges come back.
+  const checkInDue = !!active && (active.checkIns ?? []).length < Math.min(3, Math.max(1, currentChallengeDay(active.startedAt, Date.now(), new Date().getTimezoneOffset())));
   const Illustration = /\b(milk|lactose|yogurt|dairy)\b/i.test(topCorrelation?.trigger ?? "") ? Milk : Sprout;
 
   return (
@@ -366,8 +370,11 @@ export default function Home() {
         </motion.div>
 
         <motion.div variants={item} className="grid grid-cols-3 gap-2 mb-4">
+          <button type="button" onClick={openMealCapture} className="flex flex-col justify-center items-center gap-2 text-center bg-card rounded-2xl border py-4 px-1 hover:border-primary/60">
+            <Utensils aria-hidden className="size-7 text-primary" />
+            <span className="text-xs font-semibold">Log meal</span>
+          </button>
           {[
-            { label: "Log meal", Icon: Utensils, color: "text-primary", href: "/log?tab=food&add=meal" },
             { label: "Log symptom", Icon: Activity, color: "text-coral", href: "/log?tab=symptoms&add=symptom" },
             { label: "Feeling good", Icon: Smile, color: "text-sage-dark", href: "/log?tab=symptoms&add=positive" },
           ].map(({ label, Icon, color, href }) => (
@@ -380,7 +387,7 @@ export default function Home() {
 
         {active && <ChallengeLink challenge={active} />}
         <motion.div variants={item}>
-          <TodayCard meals={recentMeals} symptoms={recentSymptoms} reintroCheckInPending={!!active} />
+          <TodayCard meals={recentMeals} symptoms={recentSymptoms} reintroCheckInPending={checkInDue} />
           <InstallBanner />
         </motion.div>
 

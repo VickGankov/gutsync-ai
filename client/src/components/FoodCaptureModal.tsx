@@ -18,13 +18,15 @@ export interface FoodCaptureModalProps {
   onClose: () => void;
   initialMode?: "camera" | "upload";
   uploadedFile?: File | null;
+  /** Enter a meal by hand instead (nothing is analyzed and no scan is used). */
+  onManual?: () => void;
 }
 
 const TEXT_STEPS = [
   "Reading your description...",
   "Identifying food items...",
   "Detecting hidden ingredients...",
-  "Analyzing sensitivity levels...",
+  "Estimating FODMAP levels...",
   "Generating breakdown...",
 ];
 
@@ -38,7 +40,7 @@ const ANALYSIS_STEPS = [
   "Uploading photo...",
   "Identifying food items...",
   "Detecting hidden ingredients...",
-  "Analyzing sensitivity levels...",
+  "Estimating FODMAP levels...",
   "Generating breakdown...",
 ];
 
@@ -50,7 +52,7 @@ type MealType = (typeof MEAL_TYPE_OPTIONS)[number];
 interface AnalyzedFood {
   name: string;
   category: string;
-  fodmap: "low" | "moderate" | "high";
+  fodmap: "low" | "moderate" | "high" | "unknown";
   hiddenIngredients: string[];
   proteinGrams?: number;
   fiberGrams?: number;
@@ -63,7 +65,7 @@ interface AnalyzedFood {
   basis?: "label" | "database" | "estimate";
 }
 
-export default function FoodCaptureModal({ open, onClose, initialMode = "camera", uploadedFile }: FoodCaptureModalProps) {
+export default function FoodCaptureModal({ open, onClose, initialMode = "camera", uploadedFile, onManual }: FoodCaptureModalProps) {
   const [step, setStep] = useState<"upload" | "analyzing" | "results">("upload");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -345,7 +347,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
       {
         onSuccess: () => {
           toast.success("Meal logged successfully", {
-            description: `${analyzedFoods.length} items saved with sensitivity analysis`,
+            description: `${analyzedFoods.length} items saved with FODMAP estimates`,
           });
           invalidateToday(utils);
           utils.subscription.status.invalidate();
@@ -377,11 +379,12 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
     onClose();
   };
 
-  const fodmapBadge = (level: "low" | "moderate" | "high", interactive = false, onClick?: () => void) => {
+  const fodmapBadge = (level: "low" | "moderate" | "high" | "unknown", interactive = false, onClick?: () => void) => {
     const styles = {
       low: "bg-sage-light/60 text-sage-dark",
       moderate: "bg-sand text-sand-dark",
       high: "bg-coral-light/60 text-coral",
+      unknown: "bg-muted text-muted-foreground",
     };
     return (
       <button
@@ -389,7 +392,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
         className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${styles[level]} ${interactive ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}`}
         disabled={!interactive}
       >
-        {level} FODMAP
+        {level === "unknown" ? "FODMAP not rated" : `Estimated ${level} FODMAP`}
         {interactive && <ChevronDown className="w-2.5 h-2.5 inline ml-0.5" />}
       </button>
     );
@@ -528,6 +531,11 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                     </button>
                     <p className="text-[11px] text-muted-foreground">Uses the same analysis as a photo, so it counts as one scan. You can edit everything before saving.</p>
                   </div>
+                )}
+                {!foodFile && onManual && (
+                  <button type="button" onClick={() => { handleClose(); onManual(); }} className="w-full text-center text-sm text-primary font-medium underline underline-offset-4 decoration-primary/30">
+                    Or add it by hand. No scan used, nothing analyzed.
+                  </button>
                 )}
                 {error && (
                   <div className="bg-coral-light/30 border border-coral/20 rounded-xl p-3 text-sm text-coral">
@@ -941,10 +949,10 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                   <div className="bg-coral-light/30 border border-coral/20 rounded-xl p-4 flex gap-3">
                     <AlertTriangle className="w-5 h-5 text-coral shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm font-medium text-foreground">High Sensitivity Alert</p>
+                      <p className="text-sm font-medium text-foreground">High FODMAP estimate</p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {highFodmapFoods.map((f) => f.name).join(", ")}{" "}
-                        {highFodmapFoods.length === 1 ? "is" : "are"} high sensitivity. I'll monitor for symptoms in the next 4-6 hours.
+                        {highFodmapFoods.length === 1 ? "is" : "are"} estimated high FODMAP. That is a general food estimate, not a finding about you. Log how you feel over the next 4-6 hours.
                       </p>
                     </div>
                   </div>

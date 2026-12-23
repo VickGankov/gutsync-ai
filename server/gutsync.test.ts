@@ -25,7 +25,7 @@ vi.mock("./db", () => ({
   setVialFinished: vi.fn().mockResolvedValue(true),
   deleteVial: vi.fn().mockResolvedValue(undefined),
   deleteAllDoseData: vi.fn().mockResolvedValue(undefined),
-  updateSymptomSeverity: vi.fn().mockResolvedValue(undefined),
+  updateSymptomFields: vi.fn().mockResolvedValue(undefined),
   deleteSymptom: vi.fn().mockResolvedValue(undefined),
   getFoodFactsByKeys: vi.fn().mockResolvedValue([]),
   saveFoodFacts: vi.fn().mockResolvedValue(undefined),
@@ -888,7 +888,7 @@ describe("symptoms.update / delete", () => {
     const db = await import("./db");
     const caller = appRouter.createCaller(createAuthContext());
     await caller.symptoms.update({ id: 7, severity: 4 });
-    expect(db.updateSymptomSeverity).toHaveBeenCalledWith(1, 7, 4);
+    expect(db.updateSymptomFields).toHaveBeenCalledWith(1, 7, { severity: 4 });
     await caller.symptoms.delete({ id: 7 });
     expect(db.deleteSymptom).toHaveBeenCalledWith(1, 7);
     await expect(caller.symptoms.update({ id: 7, severity: 6 })).rejects.toThrow();

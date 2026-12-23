@@ -11,6 +11,7 @@ import EmailAuth from "./pages/EmailAuth";
 import Log from "./pages/Log";
 import ForgotPassword from "./pages/ForgotPassword";
 import Home from "./pages/Home";
+import TriggerMeals from "./pages/TriggerMeals";
 import Insights from "./pages/Insights";
 import Onboarding from "./pages/Onboarding";
 import Billing from "@/pages/Billing";
@@ -98,6 +99,7 @@ function Router() {
         <Route path="/food">{() => <Redirect to="/log" />}</Route>
         <Route path="/symptoms">{() => <Redirect to="/log" />}</Route>
         <Route path="/insights" component={Insights} />
+        <Route path="/insights/meals" component={TriggerMeals} />
         <Route path="/reintro" component={Reintro} />
         <Route path="/progress" component={Progress} />
         <Route path="/profile" component={Profile} />

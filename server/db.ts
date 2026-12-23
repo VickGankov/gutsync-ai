@@ -180,10 +180,10 @@ export async function getSymptomsByUser(userId: number, limit = 20) {
   return db.select().from(symptoms).where(eq(symptoms.userId, userId)).orderBy(desc(symptoms.loggedAt)).limit(limit);
 }
 
-export async function updateSymptomSeverity(userId: number, id: number, severity: number) {
+export async function updateSymptomFields(userId: number, id: number, fields: { severity?: number; loggedAt?: number }) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.update(symptoms).set({ severity }).where(and(eq(symptoms.id, id), eq(symptoms.userId, userId)));
+  await db.update(symptoms).set(fields).where(and(eq(symptoms.id, id), eq(symptoms.userId, userId)));
 }
 
 export async function deleteSymptom(userId: number, id: number) {

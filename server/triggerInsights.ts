@@ -4,7 +4,7 @@ import { createHash } from "crypto";
 import { invokeLLM } from "./_core/llm";
 import { getMealsInRange, getSymptomsByUser, getDosesByUser, getDoseSchedules, getTriggerExplanation, saveTriggerExplanation } from "./db";
 import { intervalsByCompound, isSpaced, compoundKey } from "../shared/dose";
-import { computeTriggers, ofMeals, pct, type TriggerStat } from "../shared/triggers";
+import { computeTriggers, mealsBehindTrigger, ofMeals, pct, type TriggerStat } from "../shared/triggers";
 import type { MealFood, TriggerExplanation } from "../drizzle/schema";
 
 const DAY_MS = 86_400_000;
@@ -39,6 +39,20 @@ export async function loadTriggers(userId: number, now = Date.now()) {
     spacedDoseTimes,
   );
   return { triggers, mealCount: meals.length, symptomCount: recentSymptoms.length };
+}
+
+/** The meals behind one comparison, using the same range and rules as loadTriggers. */
+export async function loadTriggerMeals(userId: number, name: string, symptom: string, now = Date.now()) {
+  const [meals, symptoms] = await Promise.all([
+    getMealsInRange(userId, now - LOOKBACK_DAYS * DAY_MS, now),
+    getSymptomsByUser(userId, 500),
+  ]);
+  const recent = symptoms.filter(s => s.loggedAt >= now - LOOKBACK_DAYS * DAY_MS);
+  return mealsBehindTrigger(
+    meals.map(m => ({ id: m.id, loggedAt: m.loggedAt, foods: m.foods as MealFood[] })),
+    recent.map(s => ({ type: s.type, severity: s.severity, loggedAt: s.loggedAt })),
+    name, symptom, now,
+  );
 }
 
 const SYSTEM_PROMPT = `You write short, honest explanations of food–symptom patterns for a gut-health tracking app.

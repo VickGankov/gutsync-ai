@@ -4,8 +4,10 @@
 import { useLocation, Link } from "wouter";
 import { Home, ClipboardList, BarChart3, Camera, Upload, Dumbbell } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import FoodCaptureModal from "./FoodCaptureModal";
+import ManualMealSheet from "./ManualMealSheet";
+import { OPEN_CAPTURE, OPEN_MANUAL } from "@/lib/captureBus";
 
 const leftItems = [
   { path: "/", icon: Home, label: "Home" },
@@ -43,6 +45,16 @@ export default function BottomNav() {
   const [showCapture, setShowCapture] = useState(false);
   const [captureMode, setCaptureMode] = useState<"camera" | "upload">("camera");
   const [showUploadHint, setShowUploadHint] = useState(false);
+  const [showManual, setShowManual] = useState(false);
+
+  // Other screens (Home, Log) open the same meal-entry sheet as the Scan button.
+  useEffect(() => {
+    const openCapture = () => { setCaptureMode("camera"); setShowCapture(true); };
+    const openManual = () => { setShowCapture(false); setShowManual(true); };
+    window.addEventListener(OPEN_CAPTURE, openCapture);
+    window.addEventListener(OPEN_MANUAL, openManual);
+    return () => { window.removeEventListener(OPEN_CAPTURE, openCapture); window.removeEventListener(OPEN_MANUAL, openManual); };
+  }, []);
 
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPress = useRef(false);
@@ -195,7 +207,9 @@ export default function BottomNav() {
         onClose={() => setShowCapture(false)}
         initialMode={captureMode}
         uploadedFile={fileInputRef.current?.files?.[0] ?? null}
+        onManual={() => { setShowCapture(false); setShowManual(true); }}
       />
+      <ManualMealSheet open={showManual} onClose={() => setShowManual(false)} />
     </>
   );
 }

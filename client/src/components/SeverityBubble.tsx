@@ -3,7 +3,11 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { checkOnset, ONSET_MAX_AGE_DAYS } from "@shared/onset";
+
+const toLocalInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 const LEVELS = [
   { level: 1, label: "Barely", color: "bg-sage text-white border-sage" },
@@ -26,9 +30,21 @@ interface Props {
   onDelete?: () => void;
   /** Hide the 1–5 scale (e.g. positive outcomes have no severity). */
   hideScale?: boolean;
+  /** Edit mode: when it started, and a way to change it. */
+  onsetMs?: number;
+  onOnsetSave?: (ms: number) => void;
 }
 
-export default function SeverityBubble({ open, emoji, label, current, busy, onSelect, onClose, onDelete, hideScale }: Props) {
+export default function SeverityBubble({ open, emoji, label, current, busy, onSelect, onClose, onDelete, hideScale, onsetMs, onOnsetSave }: Props) {
+  const [when, setWhen] = useState("");
+  useEffect(() => { if (open && onsetMs) setWhen(toLocalInput(onsetMs)); }, [open, onsetMs]);
+  const changed = !!onsetMs && when !== "" && when !== toLocalInput(onsetMs);
+  const saveOnset = () => {
+    const ms = new Date(when).getTime();
+    const err = checkOnset(ms, Date.now());
+    if (err) return toast.error(err);
+    onOnsetSave?.(ms);
+  };
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -94,6 +110,26 @@ export default function SeverityBubble({ open, emoji, label, current, busy, onSe
                 </motion.button>
               ))}
             </div>}
+            {onOnsetSave && onsetMs && (
+              <div className="mt-4">
+                <label className="block text-xs text-muted-foreground">
+                  When did it start?
+                  <input
+                    type="datetime-local"
+                    className="mt-1 w-full h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
+                    value={when}
+                    max={toLocalInput(Date.now())}
+                    min={toLocalInput(Date.now() - ONSET_MAX_AGE_DAYS * 86_400_000)}
+                    onChange={e => setWhen(e.target.value)}
+                  />
+                </label>
+                {changed && (
+                  <button type="button" disabled={busy} onClick={saveOnset} className="mt-2 w-full py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+                    Update start time
+                  </button>
+                )}
+              </div>
+            )}
             {onDelete && (
               <button
                 onClick={onDelete}

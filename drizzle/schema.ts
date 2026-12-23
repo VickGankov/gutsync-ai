@@ -51,7 +51,7 @@ export const meals = mysqlTable("meals", {
 export interface MealFood {
   name: string;
   category: 'protein' | 'carb' | 'fat' | 'vegetable' | 'fruit' | 'dairy' | 'grain' | 'other';
-  fodmap: 'low' | 'moderate' | 'high';
+  fodmap: 'low' | 'moderate' | 'high' | 'unknown';
   hiddenIngredients: string[];
   /** Estimated grams of protein in this item (AI estimate, user-editable). */
   proteinGrams?: number;

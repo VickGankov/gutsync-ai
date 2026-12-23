@@ -109,8 +109,9 @@ export const FODMAP_EXPLANATIONS: Record<string, Record<string, string>> = {
  */
 export function getFODMAPExplanation(
   foodName: string,
-  level: "low" | "moderate" | "high"
+  level: "low" | "moderate" | "high" | "unknown"
 ): string {
+  if (level === "unknown") return "No FODMAP rating yet. Tap the rating to set one. Unrated foods are left out of the FODMAP totals.";
   const normalized = foodName.toLowerCase();
   const explanations = FODMAP_EXPLANATIONS[normalized];
 

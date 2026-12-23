@@ -211,6 +211,41 @@ export function computeTriggers(
     .slice(0, 12);
 }
 
+export interface TriggerMealRow {
+  id: number;
+  loggedAt: number;
+  /** Food names in the meal, as logged. */
+  foods: string[];
+  /** The symptom that followed inside the window (worst one), or null. */
+  hit: { at: number; severity: number } | null;
+}
+
+/**
+ * The meals a comparison rests on: the same ones computeTriggers counts as exposures for this food
+ * (same 90-day range, same "old enough to know the outcome" rule, same ingredient match), including
+ * meals with no symptom logged. The count always equals the card's "exposures".
+ */
+export function mealsBehindTrigger(
+  meals: TriggerMeal[],
+  symptoms: TriggerSymptom[],
+  name: string,
+  symptom: string,
+  now: number = Date.now(),
+  windowMs: number = FOLLOW_UP_WINDOW_MS,
+): TriggerMealRow[] {
+  const key = norm(name);
+  const ofType = symptoms.filter(s => s.type === symptom);
+  return meals
+    .filter(m => m.loggedAt <= now - windowMs)
+    .filter(m => m.foods.some(f => norm(f.name) === key || (f.hiddenIngredients ?? []).some(h => norm(h) === key)))
+    .map(m => {
+      const inWindow = ofType.filter(s => s.loggedAt >= m.loggedAt && s.loggedAt - m.loggedAt <= windowMs);
+      const worst = inWindow.length ? inWindow.reduce((a, b) => (b.severity > a.severity ? b : a)) : null;
+      return { id: m.id, loggedAt: m.loggedAt, foods: m.foods.map(f => f.name), hit: worst ? { at: worst.loggedAt, severity: worst.severity } : null };
+    })
+    .sort((a, b) => b.loggedAt - a.loggedAt);
+}
+
 /** "3 of 4 meals" */
 export const ofMeals = (hits: number, exposures: number) =>
   `${hits} of ${exposures} meal${exposures === 1 ? "" : "s"}`;

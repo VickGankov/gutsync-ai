@@ -7,7 +7,7 @@ import DoctorReportCard from "@/components/DoctorReportCard";
 import InfoSheet from "@/components/InfoSheet";
 import { motion } from "framer-motion";
 import { Sparkles, TrendingUp, AlertTriangle, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getSymptomLabel, getSymptomEmoji } from "@/lib/store";
@@ -71,32 +71,35 @@ function WatchingRow({ t }: { t: TriggerData }) {
 }
 
 /** Every pattern starts as "possible". Only your own finished reintroduction test can confirm it. */
-function StatusChip({ c }: { c?: Confirmation | null }) {
-  if (c?.state === "confirmed") {
-    return (
-      <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-coral-light/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-coral">
-        Matches your {c.label} test · you reacted
-      </p>
-    );
-  }
-  if (c?.state === "retest") {
-    return (
-      <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-sand/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sand-dark">
-        Possible · retest {c.label} (stress or poor sleep logged)
-      </p>
-    );
-  }
-  if (c?.state === "tolerated") {
-    return (
-      <p className="mb-2 inline-flex items-center gap-1 rounded-full bg-sage-light/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sage-dark">
-        You tolerated {c.label} in your test
-      </p>
-    );
-  }
+/** The comparison from your own logs: always a possible pattern, never a result. */
+function PatternChip() {
   return (
-    <p className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
+    <p className="mb-2 mr-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-primary">
       <Sparkles className="size-4" /> Possible pattern
     </p>
+  );
+}
+
+/** What your own finished test of the ingredient said. Shown separately from the comparison. */
+function TestChip({ c }: { c?: Confirmation | null }) {
+  if (!c) return null;
+  const base = "mb-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide";
+  if (c.state === "confirmed") return <p className={`${base} bg-coral-light/60 text-coral`}>Your {c.label} test: you reacted</p>;
+  if (c.state === "retest") return <p className={`${base} bg-sand/60 text-sand-dark`}>Your {c.label} test: retest (stress or poor sleep logged)</p>;
+  return <p className={`${base} bg-sage-light/50 text-sage-dark`}>Your {c.label} test: no reaction</p>;
+}
+
+/** Why a test result and a pattern can point different ways. */
+function TestVsPattern({ c, foods }: { c: Confirmation; foods: string }) {
+  const result = c.state === "tolerated" ? "You didn't react." : c.state === "confirmed" ? "You reacted." : "You reacted, but stress or poor sleep was logged, so it's worth a retest.";
+  return (
+    <div className="mt-4 rounded-2xl bg-muted/50 p-3 text-xs leading-relaxed">
+      <p className="font-semibold text-sm">Why a test and a pattern can differ</p>
+      <p className="mt-1.5"><span className="font-medium">This comparison:</span> whole meals that included {foods}. Those meals may contain other ingredients too.</p>
+      <p className="mt-1"><span className="font-medium">Your {c.label} test:</span> {c.label.toLowerCase()} on its own, in set amounts over 3 days. {result}</p>
+      <p className="mt-1 text-muted-foreground">So the app can't say what caused the symptoms in those meals. Something else in them may play a role.</p>
+      <Link href="/reintro?view=map" className="mt-2 inline-block font-semibold text-primary underline underline-offset-4">See test details</Link>
+    </div>
   );
 }
 
@@ -144,6 +147,17 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
   const action = patternAction(t.names, t.confirmation, activeGroup);
   const foods = t.names.join(" + ");
   const symptom = getSymptomLabel(t.symptom);
+  // Coming back from "View N meals": reopen this card and scroll to it.
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let back = false;
+    try { back = sessionStorage.getItem("tp_insight_return") === t.key; if (back) sessionStorage.removeItem("tp_insight_return"); } catch { /* ignore */ }
+    if (!back) return;
+    setOpen(true);
+    explain.mutate({ key: t.key });
+    requestAnimationFrame(() => cardRef.current?.scrollIntoView({ block: "center" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -151,9 +165,10 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
   };
 
   return (
-    <motion.div variants={item} className="bg-card rounded-3xl border shadow-sm overflow-hidden">
+    <motion.div ref={cardRef} variants={item} className="bg-card rounded-3xl border shadow-sm overflow-hidden">
       <div className="p-5">
-        <StatusChip c={t.confirmation} />
+        <PatternChip />
+        <TestChip c={t.confirmation} />
         <h3 className="text-2xl break-words first-letter:uppercase">{foods} &amp; {symptom.toLowerCase()}</h3>
         <p className="text-sm text-muted-foreground mt-2">How often you logged {symptom.toLowerCase()} within 6 hours of a meal</p>
         <Comparison label={"With " + foods} hits={t.hits} count={t.exposures} />
@@ -176,6 +191,8 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
           </p>
         )}
 
+        {t.confirmation && <TestVsPattern c={t.confirmation} foods={foods} />}
+
         {t.names.length > 1 && (
           <p className="mt-2 text-[11px] text-muted-foreground">
             These always show up together, so your data can't tell which one it is.
@@ -183,7 +200,11 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
         )}
 
         <div className="flex flex-wrap gap-x-5 items-center text-sm text-primary font-semibold">
-          <Link href="/log?tab=food" className="py-2">Review meal log →</Link>
+          <Link
+            href={`/insights/meals?name=${encodeURIComponent(t.names[0])}&symptom=${encodeURIComponent(t.symptom)}`}
+            onClick={() => { try { sessionStorage.setItem("tp_insight_return", t.key); } catch { /* private mode */ } }}
+            className="py-2"
+          >View {t.exposures} meals →</Link>
           <button onClick={toggle} aria-expanded={open} className="py-2">{open ? "Hide explanation" : "Explain pattern"}</button>
         </div>
         {action && <Link className="block py-2 text-sm underline underline-offset-4" href={action.href}>{action.label}</Link>}
@@ -274,7 +295,7 @@ export default function Insights() {
 
   // FODMAP distribution
   const { fodmapData, fodmapCounts } = useMemo(() => {
-    const counts = { low: 0, moderate: 0, high: 0 };
+    const counts = { low: 0, moderate: 0, high: 0, unknown: 0 };
     meals.forEach((m: { foods: unknown }) => {
       const foods = (m.foods ?? []) as FoodItem[];
       foods.forEach((f: FoodItem) => {
@@ -286,6 +307,7 @@ export default function Insights() {
       { name: 'Moderate', value: counts.moderate, fill: 'oklch(0.75 0.04 80)' },
       { name: 'High', value: counts.high, fill: 'oklch(0.7 0.12 25)' },
     ];
+    // Unrated foods are shown as a note under the chart and kept out of these three totals.
     return { fodmapData: data, fodmapCounts: counts };
   }, [meals]);
 
@@ -431,7 +453,7 @@ export default function Insights() {
             <motion.div variants={item} className="tc tc-symptoms rounded-2xl border  shadow-sm p-5 mb-5">
               <div className="flex items-center gap-2 mb-4">
                 <AlertTriangle className="w-4 h-4 text-coral" />
-                <h3 className="text-sm font-semibold">Sensitivity Distribution</h3>
+                <h3 className="text-sm font-semibold">Estimated FODMAP mix</h3>
               </div>
               <div className="flex items-center gap-4">
                 <ResponsiveContainer width={120} height={120}>
@@ -466,8 +488,9 @@ export default function Insights() {
               </div>
               <p className="text-xs text-muted-foreground mt-3">
                 {fodmapCounts.high > fodmapCounts.low
-                  ? "You're consuming more high-sensitivity foods than low. Consider swapping some triggers."
-                  : "Good balance! Most of your foods are low-sensitivity."}
+                  ? "More of your logged foods are estimated high FODMAP than low. These are food estimates, not findings about you."
+                  : "Most of your logged foods are estimated low FODMAP. These are food estimates, not findings about you."}
+                {fodmapCounts.unknown > 0 && ` ${fodmapCounts.unknown} unrated ${fodmapCounts.unknown === 1 ? "food is" : "foods are"} left out.`}
               </p>
             </motion.div>
           )}

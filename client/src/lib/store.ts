@@ -4,7 +4,7 @@
 export interface FoodItem {
   name: string;
   category: 'protein' | 'carb' | 'fat' | 'vegetable' | 'fruit' | 'dairy' | 'grain' | 'other';
-  fodmap: 'low' | 'moderate' | 'high';
+  fodmap: 'low' | 'moderate' | 'high' | 'unknown';
   hiddenIngredients: string[];
   /** Full ingredient list when known (label or product database). */
   ingredients?: string[];
