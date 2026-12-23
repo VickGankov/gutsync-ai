@@ -284,6 +284,7 @@ export default function ProtocolCard() {
                       <button type="button" aria-label={`${st.name} options`} className="grid h-8 w-8 place-items-center rounded-full border border-border/70 text-muted-foreground hover:bg-muted/60"><MoreHorizontal className="h-4 w-4" /></button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-52">
+                      <DropdownMenuItem onSelect={() => setCardEditId(cardEditId === st.latest!.id ? null : st.latest!.id)}><Pencil className="h-4 w-4" />Edit last dose</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setEditKey(editKey === st.key ? null : st.key)}><CalendarClock className="h-4 w-4" />Change schedule</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => oneTap(st, true)}><Plus className="h-4 w-4" />Log another {fmtMg(st.latest!.doseMcg)}</DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setAboutKey(aboutKey === st.key ? null : st.key)}><Info className="h-4 w-4" />About {st.name}</DropdownMenuItem>
