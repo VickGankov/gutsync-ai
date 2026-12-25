@@ -70,7 +70,7 @@ export default function ProtocolCard() {
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [aboutKey, setAboutKey] = useState<string | null>(null);
   const [endKey, setEndKey] = useState<string | null>(null);
-  const [section, setSection] = useState<"vials" | "effects" | "history" | "calc" | null>(null);
+  const [section, setSection] = useState<"vials" | "effects" | "calc" | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open) formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open]);
 
@@ -360,11 +360,17 @@ export default function ProtocolCard() {
         !open && <p className="text-sm text-muted-foreground mb-3">{finished.length ? "Everything is marked finished. Log a dose to start again." : "No doses yet. Log one to see your day count, sites and side effects."}</p>
       )}
 
+      {doses.length > 0 && (
+        <Link href="/progress/doses" className="mb-3 flex items-center justify-between rounded-xl border border-border px-3 py-2.5 text-sm font-medium text-primary hover:border-primary/60">
+          <span>View all {doses.length} {doses.length === 1 ? "dose" : "doses"}</span><span aria-hidden>→</span>
+        </Link>
+      )}
+
       {/* One section at a time, so the card never shows everything at once */}
       {latest && (
         <div className="border-t border-border/50 pt-3">
           <div className="flex flex-wrap gap-1.5">
-            {([["vials", "Vials"], ["effects", "Side effects"], ["history", "History"], ["calc", "Calculator"]] as const).map(([k, label]) => (
+            {([["vials", "Vials"], ["effects", "Side effects"], ["calc", "Calculator"]] as const).map(([k, label]) => (
               <button key={k} type="button" aria-pressed={section === k} className={chip(section === k)} onClick={() => setSection(section === k ? null : k)}>{label}</button>
             ))}
           </div>
@@ -413,43 +419,6 @@ export default function ProtocolCard() {
           )}
           <ProtocolChanges focusKey={focus.key} focusName={focus.name} doses={focusDoses} symptoms={symptoms} history={history} spaced={isSpaced(focus.interval)} />
           <Link href="/log?tab=symptoms" className="mt-3 inline-block text-xs text-primary font-medium">Log how you feel →</Link>
-        </div>
-      )}
-
-      {/* Dose history */}
-      {doses.length > 0 && section === "history" && (
-        <div className="mt-3">
-        {chartData.length >= 2 && (
-        <div className="h-24 mb-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 4, right: 4, left: -28, bottom: 0 }}>
-              <XAxis dataKey="label" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v: number) => [`${v} mg`, "Dose"]} />
-              <Bar dataKey="mg" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-
-          <div className="space-y-0.5">
-          {doses.slice(0, 20).map(d => editId === d.id ? (
-            <DoseEditor key={d.id} dose={d} onClose={() => setEditId(null)} />
-          ) : (
-            <button key={d.id} type="button" onClick={() => setEditId(d.id)} aria-label={`Edit ${d.compound} dose`}
-              className="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 -mx-2 text-left text-xs hover:bg-muted/60">
-              <span className="min-w-0">
-                <span className="text-foreground font-medium">{fmtMg(d.doseMcg)}</span> {d.compound}
-                <span className="block text-[11px] text-muted-foreground">
-                  {new Date(d.loggedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                  {d.site && ` · ${SITE_LABEL[d.site as Site] ?? d.site}`}
-                  {d.notes && ` · ${d.notes}`}
-                </span>
-              </span>
-              <Pencil className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
-            </button>
-          ))}
-          </div>
         </div>
       )}
 

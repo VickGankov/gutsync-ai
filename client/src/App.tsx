@@ -12,6 +12,7 @@ import Log from "./pages/Log";
 import ForgotPassword from "./pages/ForgotPassword";
 import Home from "./pages/Home";
 import TriggerMeals from "./pages/TriggerMeals";
+import DoseLog from "./pages/DoseLog";
 import Insights from "./pages/Insights";
 import Onboarding from "./pages/Onboarding";
 import Billing from "@/pages/Billing";
@@ -102,6 +103,7 @@ function Router() {
         <Route path="/insights/meals" component={TriggerMeals} />
         <Route path="/reintro" component={Reintro} />
         <Route path="/progress" component={Progress} />
+        <Route path="/progress/doses" component={DoseLog} />
         <Route path="/profile" component={Profile} />
         <Route path="/billing" component={Billing} />
         <Route path="/privacy" component={PrivacyPolicy} />
