@@ -92,15 +92,13 @@ export default function EmailAuth() {
 
     if (mode === 'signup') track('signup_start', { method: 'email' });
     try {
-      const result =
-        mode === 'signup'
-          ? await register.mutateAsync({ email, password, name })
-          : await login.mutateAsync({ email, password });
+      if (mode === 'signup') await register.mutateAsync({ email, password, name });
+      else await login.mutateAsync({ email, password });
       try { localStorage.setItem(RETURNING_KEY, '1'); } catch { /* storage unavailable */ }
-      // Refresh the cached "who am I" before navigating; otherwise the app
-      // still thinks we're logged out and bounces back to the sign-in page.
-      utils.auth.me.setData(undefined, result.user as any);
-      await utils.auth.me.invalidate();
+      // The login response lacks the account's consent and demo flags. Only
+      // navigate once we have the full profile for this session.
+      await utils.auth.me.cancel();
+      await utils.auth.me.fetch(undefined, { staleTime: 0, retry: false });
       const next = new URLSearchParams(window.location.search).get('next');
       setLocation(next || '/');
     } catch (err) {

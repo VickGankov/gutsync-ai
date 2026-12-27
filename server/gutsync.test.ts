@@ -391,7 +391,7 @@ describe("Triggerplate Server Procedures", () => {
 
     it("auth.me never includes the password hash or other internal fields", async () => {
       const me = await appRouter.createCaller(ctxWithSecrets()).auth.me();
-      expect(me).toEqual({ id: 1, email: "test@example.com", name: "Test User", role: "user", avatarUrl: "/api/media/avatars/1/old.jpg", sensitivities: [], termsAccepted: false, hasPassword: true, birthDate: null });
+      expect(me).toEqual({ id: 1, email: "test@example.com", name: "Test User", role: "user", avatarUrl: "/api/media/avatars/1/old.jpg", sensitivities: [], isDemo: false, termsAccepted: false, hasPassword: true, birthDate: null });
       expect(JSON.stringify(me)).not.toContain("secret-hash");
       expect(await appRouter.createCaller(createUnauthContext()).auth.me()).toBeNull();
     });

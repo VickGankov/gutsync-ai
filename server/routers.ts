@@ -6,6 +6,7 @@ import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { invokeLLM } from "./_core/llm";
 import { storagePut, storageDelete, avatarKeyFromUrl } from "./storage";
 import { ENV } from "./_core/env";
+import { isDemoAccount } from "./demoAccount";
 import { LEGAL_VERSION } from "@shared/legal";
 import { checkBirthDate } from "@shared/profileStats";
 import bcrypt from "bcrypt";
@@ -303,7 +304,7 @@ export const appRouter = router({
     /** Only fields the app needs. The full row holds the password hash, which must never reach the browser. */
     me: publicProcedure.query(opts => {
       const u = opts.ctx.user;
-      return u ? { id: u.id, email: u.email, name: u.name, role: u.role, avatarUrl: u.avatarUrl ?? null, sensitivities: cleanSensitivities(u.sensitivities), termsAccepted: u.termsVersion === LEGAL_VERSION && !!u.birthDate, hasPassword: !!u.password, birthDate: u.birthDate ?? null } : null;
+      return u ? { id: u.id, email: u.email, name: u.name, role: u.role, avatarUrl: u.avatarUrl ?? null, sensitivities: cleanSensitivities(u.sensitivities), isDemo: isDemoAccount(u), termsAccepted: u.termsVersion === LEGAL_VERSION && !!u.birthDate, hasPassword: !!u.password, birthDate: u.birthDate ?? null } : null;
     }),
     /** Which sign-in methods the server has set up, so the sign-in page only shows buttons that work. */
     providers: publicProcedure.query(() => ({ google: googleConfigured() })),

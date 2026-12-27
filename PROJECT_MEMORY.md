@@ -225,3 +225,6 @@ This file is the durable context for future Cursor chats in this workspace.
 - Tracker only runs on triggerplate.com / www (data-domains), so dev, previews and native builds send nothing.
 - Events: start_free_click (data-umami-event on every /auth link in server pages, `tagSignupLinks`), invite_link {code}, signup_start {method}, signup_complete (TermsGate, new account = no birthDate yet), invite_redeemed {plan, code}, checkout_start {interval}, checkout_complete (BillingCard on ?upgraded=1).
 - Privacy Policy has a "Site analytics" section and lists Umami as a processor. Keep it true if events change. Never send logged data in an event.
+
+## Usability test diaries (2026-12-27)
+- The server marks only the two seeded email accounts in server/demoAccount.ts as demos. Each fingerprint binds an original user ID and email. Remove the entries when retiring the diaries. The client skips the tour and consent screen for these sessions only. No consent, date of birth, browser onboarding flag or plan is assigned. Use /auth?mode=login to sign in and use fictional data only.
