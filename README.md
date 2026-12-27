@@ -448,7 +448,7 @@ pnpm db:push          # Generate + run database migrations
 
 ### Deployment
 
-Render deployment is configured in `render.yaml`. See `DEPLOYMENT.md` for setup, required environment variables, and the first-deploy migration step.
+The existing `triggerplate` web service on Render deploys directly from `main`. See [DEPLOYMENT.md](DEPLOYMENT.md) for build settings, environment variables, and migrations.
 
 ### Adding a New Feature
 

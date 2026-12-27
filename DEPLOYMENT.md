@@ -16,7 +16,9 @@ pnpm run verify
 
 ## Render Setup
 
-Create a new Render Blueprint from `render.yaml`, or create a Web Service manually with:
+Production uses the existing `triggerplate` web service in Render. It deploys directly from GitHub. Manage the build and environment variables on that service. Do not create another Blueprint or web service for this repository.
+
+Production settings
 
 - Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm run db:migrate && pnpm run build`
 - Start command: `pnpm start`
