@@ -38,8 +38,8 @@ function buildAuthPath(pathname: string) {
     : AUTH_ROUTE;
 }
 
-function Router() {
-  const { user, isAuthenticated, loading } = useAuth();
+function Router({ auth }: { auth: ReturnType<typeof useAuth> }) {
+  const { user, isAuthenticated, loading } = auth;
   const [location, setLocation] = useLocation();
   const isProtectedPath = useMemo(() => PROTECTED_PATHS.has(location), [location]);
   const authSearchParams =
@@ -83,13 +83,18 @@ function Router() {
     return null;
   }
 
-  // Anyone signed in who has not confirmed 18+ and the Terms must do so first (the legal pages stay readable).
-  if (isAuthenticated && user && user.termsAccepted === false && !isPublicInfoPage) {
+  // Demo access never represents consent. Keep legal pages available to everyone.
+  if (isAuthenticated && user && !user.isDemo && !user.termsAccepted && !isPublicInfoPage) {
     return <TermsGate />;
   }
 
   return (
     <>
+      {user?.isDemo && showBottomNav && (
+        <aside className="bg-accent px-4 py-2 text-center text-xs text-accent-foreground">
+          Demo diary · Use fictional details only
+        </aside>
+      )}
       {isAuthenticated && user?.termsAccepted ? <InviteRedeemer /> : null}
       <Switch>
         <Route path={AUTH_ROUTE} component={EmailAuth} />
@@ -119,28 +124,30 @@ function Router() {
   );
 }
 
-function App() {
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+function AppContent() {
+  const auth = useAuth();
   const [location] = useLocation();
+  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem("gutsync_onboarded"));
   const isAuthFlow = location === AUTH_ROUTE || location === "/forgot-password" || location === "/reset-password";
-  const isPublicInfoFlow = PUBLIC_INFO_PATHS.has(location);
 
-  useEffect(() => {
-    const hasOnboarded = localStorage.getItem("gutsync_onboarded");
-    if (!hasOnboarded) {
-      setShowOnboarding(true);
+  if (showOnboarding && !isAuthFlow && !PUBLIC_INFO_PATHS.has(location)) {
+    if (auth.loading) return null;
+    if (!auth.user?.isDemo) {
+      return <Onboarding onComplete={() => {
+        localStorage.setItem("gutsync_onboarded", "true");
+        setShowOnboarding(false);
+      }} />;
     }
-    setLoaded(true);
-  }, []);
+  }
 
-  const handleOnboardingComplete = () => {
-    localStorage.setItem("gutsync_onboarded", "true");
-    setShowOnboarding(false);
-  };
+  return (
+    <div className="min-h-screen bg-background pb-24">
+      <Router auth={auth} />
+    </div>
+  );
+}
 
-  if (!loaded) return null;
-
+function App() {
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="light">
@@ -156,13 +163,7 @@ function App() {
               },
             }}
           />
-          {showOnboarding && !isAuthFlow && !isPublicInfoFlow ? (
-            <Onboarding onComplete={handleOnboardingComplete} />
-          ) : (
-            <div className="min-h-screen bg-background pb-24">
-              <Router />
-            </div>
-          )}
+          <AppContent />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
