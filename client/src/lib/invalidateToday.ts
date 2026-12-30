@@ -6,6 +6,8 @@ export function invalidateToday(utils: ReturnType<typeof trpc.useUtils>) {
     utils.meals.list.invalidate(),
     utils.symptoms.list.invalidate(),
     utils.insights.dashboard.invalidate(),
+    utils.insights.triggers.invalidate(),
+    utils.insights.triggerMeals.invalidate(),
     utils.fitness.summary.invalidate(),
     utils.reintro.list.invalidate(),
   ]);

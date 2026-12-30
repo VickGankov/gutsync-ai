@@ -5,7 +5,7 @@ import { openMealCapture } from "@/lib/captureBus";
 import { invalidateToday } from "@/lib/invalidateToday";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
-import { useLocation, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { attributeSymptoms, formatGap } from "@shared/timeline";
 import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "@shared/customSymptom";
 import { dosesBefore, fmtMg, intervalsByCompound } from "@shared/dose";
@@ -15,8 +15,9 @@ import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import SeverityBubble from "@/components/SeverityBubble";
-import OnsetField, { onsetToMs } from "@/components/OnsetField";
-import { checkOnset } from "@shared/onset";
+import OnsetField from "@/components/OnsetField";
+import { timeError, timeLabel } from "@shared/entryTime";
+import { ONSET_MAX_AGE_DAYS } from "@shared/onset";
 import ReminderBell from "@/components/ReminderBell";
 import MealTile from "@/components/MealTile";
 import type { FoodItem } from "@/lib/store";
@@ -81,7 +82,7 @@ type Entry =
 function groupTimeline(entries: Entry[]): Array<[string, Entry[]]> {
   const now = new Date();
   const todayStr = now.toDateString();
-  const yesterdayStr = new Date(now.getTime() - 86400000).toDateString();
+  const yesterdayStr = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
   const groups = new Map<string, Entry[]>();
   [...entries].sort((a, b) => b.at - a.at).forEach(e => {
     const d = new Date(e.at);
@@ -217,20 +218,15 @@ export default function Log() {
   const handleLogSymptom = () => {
     if (!selectedType) return;
     if (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel)) return;
-    const at = onsetToMs(onset);
-    const onsetError = at === undefined ? null : checkOnset(at, Date.now());
+    const at = onset === null ? undefined : new Date(onset).getTime();
+    const onsetError = timeError(onset, ONSET_MAX_AGE_DAYS);
     if (onsetError) return toast.error(onsetError);
     logSymptom.mutate(
       { type: selectedType, severity, source: "manual", ...(at !== undefined ? { loggedAt: at } : {}), ...(isCustomSymptomType(selectedType) ? { customLabel: cleanCustomLabel(customLabel) ?? undefined } : {}) },
       {
         onSuccess: () => {
           const label = getSymptomLabel(selectedType, cleanCustomLabel(customLabel));
-          const isPositive = POSITIVE_OUTCOMES.some((o) => o.type === selectedType);
-          toast.success(`${label} logged`, {
-            description: isPositive 
-              ? `Great! We'll track which foods contribute to this.`
-              : `Severity ${severity}/5 — Triggerplate will check meals from the last 48 hours`,
-          });
+          toast.success(label + " logged", { description: timeLabel(onset) });
           setShowLogger(false);
           setSelectedType(null);
           setSeverity(3);
@@ -266,7 +262,7 @@ export default function Log() {
             Meal
           </Button>
           <Button
-            onClick={() => setShowLogger(!showLogger)}
+            onClick={() => { setOnset(null); setShowLogger(!showLogger); }}
             variant="outline"
             className="rounded-xl h-10 gap-1.5 px-3"
             size="sm"
@@ -428,10 +424,11 @@ export default function Log() {
             <Button
               className="w-full rounded-xl h-12 shadow-lg"
               onClick={handleLogSymptom}
-              disabled={logSymptom.isPending || (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel))}
+              disabled={!!timeError(onset, ONSET_MAX_AGE_DAYS) || logSymptom.isPending || (isCustomSymptomType(selectedType) && !cleanCustomLabel(customLabel))}
             >
               {logSymptom.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-              Log {getSymptomLabel(selectedType, cleanCustomLabel(customLabel))}
+              <span className="min-w-0 truncate">Log {getSymptomLabel(selectedType, cleanCustomLabel(customLabel))}</span>
+              <span className="shrink-0 text-xs">· {timeError(onset, ONSET_MAX_AGE_DAYS) ? "Check time" : timeLabel(onset)}</span>
             </Button>
           </div>
         </div>
@@ -459,6 +456,12 @@ export default function Log() {
         </motion.div>
       )}
 
+      {tab === "symptoms" && days.length > 0 && (
+        <Link href="/insights" className="block mb-4 p-3 rounded-xl bg-muted text-sm">
+          Meals below show timing only. A single entry can’t establish a cause.
+          <span className="block mt-1 font-semibold text-primary">Compare repeated meals →</span>
+        </Link>
+      )}
       {/* Timeline */}
       {days.map(([day, entries]) => (
         <motion.div key={day} variants={item} className="mb-5">

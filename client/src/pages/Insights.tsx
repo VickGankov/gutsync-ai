@@ -1,12 +1,13 @@
 // Triggerplate — Insights Page
 // Triggers are found by counting (shared/triggers.ts). The AI only explains a pattern, on demand.
 
+import { MealComparison } from "@/components/MealComparison";
 import ChallengeLink from "@/components/ChallengeLink";
 import { patternAction } from "@shared/patternAction";
 import DoctorReportCard from "@/components/DoctorReportCard";
 import InfoSheet from "@/components/InfoSheet";
 import { motion } from "framer-motion";
-import { Sparkles, TrendingUp, AlertTriangle, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
+import { Sparkles, TrendingUp, Info, ArrowRight, BarChart3, Loader2, Leaf, Eye, Stethoscope, FlaskConical, ShieldQuestion } from "lucide-react";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -21,7 +22,7 @@ import { ofMeals, pct, MIN_EXPOSURES, MIN_DAYS, MAX_SHARE, sampleLabel } from "@
 import type { Confirmation } from "@shared/triggerConfirm";
 import { declaredStats } from "@shared/sensitivities";
 
-const barColors = ['oklch(0.7 0.12 25)', 'oklch(0.52 0.12 125)', 'oklch(0.75 0.04 80)', 'oklch(0.65 0.08 80)'];
+const barColors = ['#8679ab', '#526c83', '#98b4c6', 'oklch(0.65 0.08 80)'];
 
 const container = {
   hidden: { opacity: 0 },
@@ -52,21 +53,25 @@ interface TriggerData {
   confirmation?: Confirmation | null;
 }
 
+const mealsHref = (t: TriggerData) =>
+  `/insights/meals?name=${encodeURIComponent(t.names[0])}&symptom=${encodeURIComponent(t.symptom)}`;
+
 type Explanation = { shows: string; why: string; confidence: string; nextStep: string; seeProfessional: string };
 
 /** A pattern we are only watching: too few meals to call it a trigger. Smaller and quieter on purpose. */
 function WatchingRow({ t }: { t: TriggerData }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2">
+    <Link href={mealsHref(t)} className="flex min-h-11 items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2">
       <Eye className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
       <p className="text-xs text-foreground min-w-0 flex-1">
         <span className="font-medium">{t.names.join(" + ")}</span>
-        <span className="text-muted-foreground"> → {getSymptomLabel(t.symptom).toLowerCase()}</span>
+        <span className="text-muted-foreground"> &amp; {getSymptomLabel(t.symptom).toLowerCase()}</span>
       </p>
       <span className="text-[11px] text-muted-foreground whitespace-nowrap">
         {t.exposures >= MIN_EXPOSURES ? `${t.days}/${MIN_DAYS} days` : `${t.exposures}/${MIN_EXPOSURES} meals`}
       </span>
-    </div>
+    <ArrowRight aria-hidden className="size-4 shrink-0" />
+    </Link>
   );
 }
 
@@ -106,14 +111,15 @@ function TestVsPattern({ c, foods }: { c: Confirmation; foods: string }) {
 /** A food eaten in most meals: shown quietly, never as a trigger. */
 function CommonRow({ t }: { t: TriggerData }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2">
+    <Link href={mealsHref(t)} className="flex min-h-11 items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2">
       <Eye className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
       <p className="text-xs text-foreground min-w-0 flex-1">
         <span className="font-medium">{t.names.join(" + ")}</span>
-        <span className="text-muted-foreground"> → {getSymptomLabel(t.symptom).toLowerCase()}</span>
+        <span className="text-muted-foreground"> &amp; {getSymptomLabel(t.symptom).toLowerCase()}</span>
       </p>
       <span className="text-[11px] text-muted-foreground whitespace-nowrap">too common</span>
-    </div>
+    <ArrowRight aria-hidden className="size-4 shrink-0" />
+    </Link>
   );
 }
 
@@ -139,7 +145,7 @@ function Comparison({ label, hits, count, other = false }: { label: string; hits
   );
 }
 
-function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string | null }) {
+function TriggerCard({ t, activeGroup, first }: { t: TriggerData; first: boolean; activeGroup?: string | null }) {
   const [open, setOpen] = useState(false);
   const [explanation, setExplanation] = useState<Explanation | null>(null);
   const explain = trpc.insights.explain.useMutation({ onSuccess: setExplanation });
@@ -147,17 +153,18 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
   const action = patternAction(t.names, t.confirmation, activeGroup);
   const foods = t.names.join(" + ");
   const symptom = getSymptomLabel(t.symptom);
-  // Coming back from "View N meals": reopen this card and scroll to it.
+  const examples = trpc.insights.triggerMeals.useQuery(
+    { name: t.names[0], symptom: t.symptom },
+    { enabled: first && t.hits > 0 && t.hits < t.exposures },
+  );
+  // Restore the comparison without requesting a new AI explanation.
   const cardRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let back = false;
     try { back = sessionStorage.getItem("tp_insight_return") === t.key; if (back) sessionStorage.removeItem("tp_insight_return"); } catch { /* ignore */ }
     if (!back) return;
-    setOpen(true);
-    explain.mutate({ key: t.key });
     requestAnimationFrame(() => cardRef.current?.scrollIntoView({ block: "center" }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [t.key]);
   const toggle = () => {
     const next = !open;
     setOpen(next);
@@ -173,6 +180,15 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
         <p className="text-sm text-muted-foreground mt-2">How often you logged {symptom.toLowerCase()} within 6 hours of a meal</p>
         <Comparison label={"With " + foods} hits={t.hits} count={t.exposures} />
         <Comparison label="Other meals" hits={t.otherHits} count={t.otherMeals} other />
+        <p className="mt-3 text-sm">These entries show timing. They can’t establish what caused {symptom.toLowerCase()}.</p>
+        {first && examples.data && (
+          <MealComparison rows={examples.data.rows} label={symptom.toLowerCase()} name={foods} />
+        )}
+        <Link href={mealsHref(t)}
+          onClick={() => { try { sessionStorage.setItem("tp_insight_return", t.key); } catch { /* private mode */ } }}
+          className="mt-3 flex min-h-11 items-center justify-between rounded-xl bg-primary/10 px-3 text-sm font-semibold text-primary">
+          Compare all {t.exposures} meals <ArrowRight aria-hidden className="size-4" />
+        </Link>
         <div className="mt-5 pt-4 border-t">
           <p className="font-semibold text-sm">{sampleLabel(t.exposures) !== "larger" ? "Limited evidence" : "What the numbers mean"}</p>
           <p className="text-sm mt-1 text-muted-foreground">
@@ -200,11 +216,6 @@ function TriggerCard({ t, activeGroup }: { t: TriggerData; activeGroup?: string 
         )}
 
         <div className="flex flex-wrap gap-x-5 items-center text-sm text-primary font-semibold">
-          <Link
-            href={`/insights/meals?name=${encodeURIComponent(t.names[0])}&symptom=${encodeURIComponent(t.symptom)}`}
-            onClick={() => { try { sessionStorage.setItem("tp_insight_return", t.key); } catch { /* private mode */ } }}
-            className="py-2"
-          >View {t.exposures} meals →</Link>
           <button onClick={toggle} aria-expanded={open} className="py-2">{open ? "Hide explanation" : "Explain pattern"}</button>
         </div>
         {action && <Link className="block py-2 text-sm underline underline-offset-4" href={action.href}>{action.label}</Link>}
@@ -338,14 +349,14 @@ export default function Insights() {
             <h2 className="sr-only">Food patterns</h2>
             {triggers.length > 0 ? (
               <div className="space-y-3">
-                {triggers.map(t => <TriggerCard key={t.key} t={t} activeGroup={activeGroup} />)}
+                {triggers.map((t, index) => <TriggerCard first={index === 0} key={t.key} t={t} activeGroup={activeGroup} />)}
               </div>
             ) : (
               <div className="tc tc-warm rounded-2xl p-6 border  shadow-sm text-center">
                 <Leaf className="w-8 h-8 text-primary mx-auto mb-3" />
-                <h3 className="font-display text-lg mb-1">No clear triggers yet</h3>
+                <h3 className="font-display text-lg mb-1">No clear pattern yet</h3>
                 <p className="text-sm text-muted-foreground">
-                  A food needs to show up in at least {MIN_EXPOSURES} meals across {MIN_DAYS} different days, with a symptom after it more often than after your other meals, before it even counts as possible. Keep logging.
+                  Log meals and how you feel, including positive check-ins. We compare a food after at least {MIN_EXPOSURES} meals across {MIN_DAYS} days. A possible pattern needs more frequent symptoms than after other meals.
                 </p>
               </div>
             )}
@@ -452,7 +463,7 @@ export default function Insights() {
           {meals.length > 0 && (
             <motion.div variants={item} className="tc tc-symptoms rounded-2xl border  shadow-sm p-5 mb-5">
               <div className="flex items-center gap-2 mb-4">
-                <AlertTriangle className="w-4 h-4 text-coral" />
+                <Info className="w-4 h-4 text-muted-foreground" />
                 <h3 className="text-sm font-semibold">Estimated FODMAP mix</h3>
               </div>
               <div className="flex items-center gap-4">
@@ -487,9 +498,7 @@ export default function Insights() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-3">
-                {fodmapCounts.high > fodmapCounts.low
-                  ? "More of your logged foods are estimated high FODMAP than low. These are food estimates, not findings about you."
-                  : "Most of your logged foods are estimated low FODMAP. These are food estimates, not findings about you."}
+                These levels describe the foods you logged. They don’t measure nutritional quality or predict your reaction.{" "}
                 {fodmapCounts.unknown > 0 && ` ${fodmapCounts.unknown} unrated ${fodmapCounts.unknown === 1 ? "food is" : "foods are"} left out.`}
               </p>
             </motion.div>

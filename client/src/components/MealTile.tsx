@@ -30,14 +30,14 @@ function IngredientsDisclosure({ food }: { food: FoodItem }) {
     <details className="group mt-1" onClick={(e) => e.stopPropagation()}>
       <summary className="cursor-pointer select-none text-[11px] font-medium text-primary list-none flex items-center gap-1">
         <span className="inline-block transition-transform group-open:rotate-90">›</span>
-        {list.length ? `Ingredients (${list.length})` : `Flagged ingredients (${triggers.length})`}
+        {list.length ? `Ingredients (${list.length})` : `Other ingredients (${triggers.length})`}
       </summary>
       <div className="mt-1 ml-3 space-y-1.5">
         {list.length > 0 && <p className="text-[11px] leading-snug text-muted-foreground">{list.join(", ")}</p>}
         {triggers.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {triggers.map((t, i) => (
-              <span key={`${t}-${i}`} className="text-[10px] px-1.5 py-0.5 rounded-full bg-coral-light/40 text-coral">{t}</span>
+              <span key={`${t}-${i}`} className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-foreground">{t}</span>
             ))}
           </div>
         )}
@@ -173,13 +173,6 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
     );
   }, []);
 
-  const fodmapColor = (level: string) => {
-    if (level === "high") return "bg-coral-light/60 text-coral";
-    if (level === "moderate") return "bg-amber-100 text-amber-700";
-    if (level === "unknown") return "bg-muted text-muted-foreground";
-    return "bg-sage-light/60 text-sage-dark";
-  };
-
   const mySens = trpc.auth.me.useQuery().data?.sensitivities ?? [];
   const flagged = Array.from(new Set(foods.flatMap((f) => sensitivitiesIn(f, mySens))));
   const emoji = foodEmoji(foods.map((f) => f.name));
@@ -230,7 +223,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
             <span className="text-sm font-medium capitalize">{mealType}</span>
             <span className="text-[11px] text-muted-foreground flex items-center gap-1">
               <Clock className="w-3 h-3" />
-              {formatTimeAgo(meal.loggedAt)}
+              {new Date(meal.loggedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
             </span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5 truncate">
@@ -238,8 +231,8 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
           </p>
           {mealLevel && (
             <div className="flex flex-wrap gap-1 mt-1">
-              <span className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${fodmapColor(mealLevel)}`}>
-                {mealLevel === "unknown" ? "FODMAP not rated" : `Estimated ${mealLevel} FODMAP`}
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-foreground">
+                {mealLevel === "unknown" ? "FODMAP not rated" : `Highest FODMAP estimate · ${mealLevel}`}
               </span>
               {flagged.length > 0 && (
                 <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -271,22 +264,22 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
               <div className="space-y-2 mb-3">
                 {foods.map((f, idx) => (
                   <div key={`detail-${f.name}-${idx}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-foreground min-w-0 truncate">{f.name}</span>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="text-sm text-foreground min-w-0 break-words">{f.name}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {sensitivitiesIn(f, mySens).map((k) => (
                           <span key={k} className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">
                             {sensitivityShort(k)}
                           </span>
                         ))}
-                        <span className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${fodmapColor(f.fodmap)}`}>
-                          {f.fodmap === "unknown" ? "unrated" : f.fodmap}
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-foreground">
+                          {f.fodmap === "unknown" ? "FODMAP unrated" : "FODMAP estimate · " + f.fodmap}
                         </span>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setShowExplanation(showExplanation === f.name ? null : f.name); }}
-                          className="w-4 h-4 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                          title="Where does this rating come from?"
+                          className="w-8 h-8 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                          aria-label={"About the FODMAP estimate for " + f.name}
                         >
                           <Info className="w-3 h-3" />
                         </button>
@@ -295,7 +288,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
                     <IngredientsDisclosure food={f} />
                     {showExplanation === f.name && (
                       <p className="text-[11px] text-muted-foreground mt-1 ml-0.5 leading-relaxed bg-muted/50 rounded-lg px-2.5 py-1.5">
-                        {f.fodmap === "unknown" ? "" : "A general FODMAP estimate for this food, not a result from your own history. "}
+                        {f.fodmap === "unknown" ? "" : "This estimates the food’s FODMAP content. Your own response may vary. "}
                         {getFODMAPExplanation(f.name, f.fodmap)}
                       </p>
                     )}
@@ -389,7 +382,7 @@ export default function MealTile({ meal, onSaved, onDeleted }: {
                         <button
                           type="button"
                           onClick={() => cycleFodmap(idx)}
-                          className={`text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-full ${fodmapColor(f.fodmap)}`}
+                          className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-foreground"
                           title="Tap to cycle FODMAP level"
                         >
                           {f.fodmap}
