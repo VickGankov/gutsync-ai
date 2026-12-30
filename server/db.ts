@@ -174,6 +174,13 @@ export async function createSymptom(symptom: InsertSymptom) {
   return result[0].insertId;
 }
 
+/** One multi-row INSERT keeps a check-in atomic even when one row fails. */
+export async function createSymptoms(rows: InsertSymptom[]) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.insert(symptoms).values(rows);
+}
+
 export async function getSymptomsByUser(userId: number, limit = 20) {
   const db = await getDb();
   if (!db) return [];

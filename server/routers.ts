@@ -27,6 +27,7 @@ import {
   getMealsByUser,
   getMealsInRange,
   createSymptom,
+  createSymptoms,
   getSymptomsByUser,
   updateSymptomFields,
   deleteSymptom,
@@ -76,6 +77,7 @@ import { LOOKBACK_DAYS, loadTriggerMeals, loadTriggers, getOrCreateExplanation, 
 import { ofMeals, pct } from "../shared/triggers";
 import { SITES, compoundKey, fmtMg } from "../shared/dose";
 import { CUSTOM_LABEL_MAX, CUSTOM_LABEL_MIN, cleanCustomLabel, isCustomSymptomType } from "../shared/customSymptom";
+import { POSITIVE_SYMPTOM_TYPES } from "../shared/today";
 import { checkOnset } from "../shared/onset";
 import { CALORIE_TARGET_MAX, CALORIE_TARGET_MIN } from "../shared/calories";
 import { calorieInsights } from "../shared/calorieInsights";
@@ -296,6 +298,31 @@ async function recordScheduleChange(userId: number, compound: string, next: Sche
   const description = describeSchedule(next);
   if (prev && describeSchedule(parseSchedule(prev)) === description) return;
   await addScheduleHistory(userId, { compoundKey: key, label: compound.slice(0, 80), description: description.slice(0, 80), effectiveAt: Date.now() });
+}
+
+const symptomInput = z.object({
+  type: z.enum(["bloating", "abdominal_pain", "gas", "nausea", "fatigue", "headache", "diarrhea", "constipation", "acid_reflux", "vomiting", "low_appetite", "energy_boost", "better_digestion", "improved_mood", "better_sleep", "clearer_skin", "reduced_brain_fog", "injection_site_reaction", "dizziness", "racing_heart", "flushing", "water_retention", "joint_pain", "less_food_noise", "fewer_cravings", "better_recovery", "skin_sensitivity", "poor_sleep", "jitteriness", "other_symptom", "other_positive"]),
+  customLabel: z.string().max(120).optional(),
+  severity: z.number().int().min(1).max(5),
+});
+
+function symptomTime(at?: number) {
+  const now = Date.now();
+  const error = at === undefined ? null : checkOnset(at, now);
+  if (error) throw new TRPCError({ code: "BAD_REQUEST", message: error });
+  return Math.min(at ?? now, now);
+}
+
+function symptomRow(input: z.infer<typeof symptomInput>, userId: number, loggedAt: number) {
+  const custom = isCustomSymptomType(input.type);
+  const customLabel = custom ? cleanCustomLabel(input.customLabel) : null;
+  if (custom && !customLabel) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Name it in ${CUSTOM_LABEL_MIN} to ${CUSTOM_LABEL_MAX} characters.` });
+  }
+  return {
+    userId, type: input.type, customLabel, severity: input.severity,
+    source: "manual" as const, loggedAt,
+  };
 }
 
 export const appRouter = router({
@@ -524,34 +551,30 @@ export const appRouter = router({
       }),
 
     log: protectedProcedure
-      .input(z.object({
-        type: z.enum(["bloating", "abdominal_pain", "gas", "nausea", "fatigue", "headache", "diarrhea", "constipation", "acid_reflux", "vomiting", "low_appetite", "energy_boost", "better_digestion", "improved_mood", "better_sleep", "clearer_skin", "reduced_brain_fog", "injection_site_reaction", "dizziness", "racing_heart", "flushing", "water_retention", "joint_pain", "less_food_noise", "fewer_cravings", "better_recovery", "skin_sensitivity", "poor_sleep", "jitteriness", "other_symptom", "other_positive"]),
-        customLabel: z.string().max(120).optional(),
-        severity: z.number().min(1).max(5),
+      .input(symptomInput.extend({
         source: z.enum(["manual"]).optional(),
         notes: z.string().optional(),
-        /** When it started. Defaults to now. */
         loggedAt: z.number().int().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        const now = Date.now();
-        const onsetError = input.loggedAt === undefined ? null : checkOnset(input.loggedAt, now);
-        if (onsetError) throw new TRPCError({ code: "BAD_REQUEST", message: onsetError });
-        // A custom type needs a usable name; a preset type never carries one.
-        const customLabel = isCustomSymptomType(input.type) ? cleanCustomLabel(input.customLabel) : null;
-        if (isCustomSymptomType(input.type) && !customLabel) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: `Name it in ${CUSTOM_LABEL_MIN} to ${CUSTOM_LABEL_MAX} characters.` });
-        }
-        const symptomId = await createSymptom({
-          userId: ctx.user.id,
-          type: input.type,
-          customLabel,
-          severity: input.severity,
-          source: input.source ?? "manual",
-          notes: input.notes ?? null,
-          loggedAt: Math.min(input.loggedAt ?? now, now),
-        });
-        return { id: symptomId };
+        const row = symptomRow(input, ctx.user.id, symptomTime(input.loggedAt));
+        return { id: await createSymptom({ ...row, notes: input.notes ?? null }) };
+      }),
+
+    logMany: protectedProcedure
+      .input(z.object({
+        entries: z.array(symptomInput).min(2).max(symptomInput.shape.type.options.length)
+          .refine(items => new Set(items.map(item => item.type)).size === items.length,
+            "Choose each symptom only once.")
+          .refine(items => items.every(item => !POSITIVE_SYMPTOM_TYPES.has(item.type)),
+            "Log positive changes separately."),
+        loggedAt: z.number().int().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const loggedAt = symptomTime(input.loggedAt);
+        const rows = input.entries.map(entry => symptomRow(entry, ctx.user.id, loggedAt));
+        await createSymptoms(rows);
+        return { count: rows.length, loggedAt };
       }),
 
     update: protectedProcedure

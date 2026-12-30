@@ -14,6 +14,7 @@ vi.mock("./db", () => ({
   getMealsByUser: vi.fn().mockResolvedValue([]),
   getMealsInRange: vi.fn().mockResolvedValue([]),
   createSymptom: vi.fn().mockResolvedValue(1),
+  createSymptoms: vi.fn().mockResolvedValue(undefined),
   getSymptomsByUser: vi.fn().mockResolvedValue([]),
   getDosesByUser: vi.fn().mockResolvedValue([]),
   getDoseSchedules: vi.fn().mockResolvedValue([]),
@@ -548,6 +549,68 @@ describe("Triggerplate Server Procedures", () => {
 
       await expect(caller.symptoms.log({ type: "bloating", severity: 0 })).rejects.toThrow();
       await expect(caller.symptoms.log({ type: "bloating", severity: 6 })).rejects.toThrow();
+    });
+  });
+
+  describe("symptoms.logMany", () => {
+    const caller = () => appRouter.createCaller(createAuthContext());
+    const bloating = { type: "bloating", severity: 4 } as const;
+    const gas = { type: "gas", severity: 3 } as const;
+    const entries = [bloating, gas, { type: "abdominal_pain" as const, severity: 2 }];
+
+    it("writes three distinct ratings for the signed-in user with one backdated time", async () => {
+      const loggedAt = Date.now() - 86_400_000;
+      expect(await caller().symptoms.logMany({ entries, loggedAt })).toEqual({ count: 3, loggedAt });
+      expect(db.createSymptoms).toHaveBeenCalledTimes(1);
+      expect(db.createSymptoms).toHaveBeenCalledWith(entries.map(entry => ({
+        ...entry, loggedAt, userId: 1, customLabel: null, source: "manual",
+      })));
+      expect(db.createSymptom).not.toHaveBeenCalled();
+    });
+
+    it("uses one server time and only retains a cleaned custom name for Other", async () => {
+      const before = Date.now();
+      const result = await caller().symptoms.logMany({ entries: [
+        { ...gas, customLabel: "ignored" }, { type: "other_symptom", severity: 1, customLabel: "  Brain   fog " },
+      ] });
+      expect(result.loggedAt).toBeGreaterThanOrEqual(before);
+      expect(result.loggedAt).toBeLessThanOrEqual(Date.now());
+      expect(db.createSymptoms).toHaveBeenCalledWith([
+        expect.objectContaining({ loggedAt: result.loggedAt, customLabel: null }),
+        expect.objectContaining({ loggedAt: result.loggedAt, customLabel: "Brain fog" }),
+      ]);
+    });
+
+    it("rejects the whole check-in before writing if any item is invalid", async () => {
+      for (const severity of [0, 2.5, 6]) {
+        await expect(caller().symptoms.logMany({ entries: [gas, { ...bloating, severity }] })).rejects.toThrow();
+      }
+      await expect(caller().symptoms.logMany({ entries: [gas, { type: "other_symptom", severity: 2, customLabel: " " }] })).rejects.toThrow();
+      await expect(caller().symptoms.logMany({ entries: [gas, { type: "better_sleep", severity: 2 }] })).rejects.toThrow();
+      await expect(caller().symptoms.logMany({ entries: [gas, gas] })).rejects.toThrow();
+      await expect(caller().symptoms.logMany({ entries: [] })).rejects.toThrow();
+      await expect(caller().symptoms.logMany({ entries: [gas] })).rejects.toThrow();
+      expect(db.createSymptoms).not.toHaveBeenCalled();
+      expect(db.createSymptom).not.toHaveBeenCalled();
+    });
+
+    it("applies the same date limits as a single symptom", async () => {
+      for (const loggedAt of [Date.now() + 3_600_000, Date.now() - 91 * 86_400_000]) {
+        await expect(caller().symptoms.logMany({ entries, loggedAt })).rejects.toThrow();
+      }
+      expect(db.createSymptoms).not.toHaveBeenCalled();
+    });
+
+    it("requires authentication", async () => {
+      await expect(appRouter.createCaller(createUnauthContext()).symptoms.logMany({ entries })).rejects.toThrow();
+      expect(db.createSymptoms).not.toHaveBeenCalled();
+    });
+
+    it("propagates a failed write without retrying individual symptoms", async () => {
+      vi.mocked(db.createSymptoms).mockRejectedValueOnce(new Error("write failed"));
+      await expect(caller().symptoms.logMany({ entries })).rejects.toThrow("write failed");
+      expect(db.createSymptoms).toHaveBeenCalledTimes(1);
+      expect(db.createSymptom).not.toHaveBeenCalled();
     });
   });
 
