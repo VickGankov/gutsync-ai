@@ -1,12 +1,14 @@
 // Triggerplate — Food Capture Modal
 // Supports camera capture and gallery upload, with editable AI results
 
+import { timeError, timeLabel } from "@shared/entryTime";
+import OnsetField from "@/components/OnsetField";
 import { invalidateToday } from "@/lib/invalidateToday";
 import { mlToOz, ozToMl } from "@/lib/units";
 import { prepareImageForUpload } from "@/lib/image";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Camera, Sparkles, Check, AlertTriangle, Save, Plus, Trash2, ChevronDown, Lock } from "lucide-react";
+import { X, Camera, Sparkles, Check, AlertTriangle, Save, Plus, Trash2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -30,11 +32,6 @@ const TEXT_STEPS = [
   "Generating breakdown...",
 ];
 
-/** Value for a datetime-local input, in the viewer's local time. */
-function toLocalInput(ms: number) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
-  return d.toISOString().slice(0, 16);
-}
 
 const ANALYSIS_STEPS = [
   "Uploading photo...",
@@ -320,6 +317,8 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
   };
 
   const handleSave = () => {
+    const error = timeError(eatenAt, 30);
+    if (error) return toast.error(error);
     if (analyzedFoods.length === 0) {
       toast.error("Add at least one food item before saving");
       return;
@@ -342,12 +341,12 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
         })),
         notes: mealSummary || undefined,
         photoUrl: savedPhotoUrl || undefined,
-        ...(eatenAt ? { loggedAt: Math.min(new Date(eatenAt).getTime(), Date.now()) } : {}),
+        ...(eatenAt ? { loggedAt: new Date(eatenAt).getTime() } : {}),
       },
       {
         onSuccess: () => {
           toast.success("Meal logged successfully", {
-            description: `${analyzedFoods.length} items saved with FODMAP estimates`,
+            description: timeLabel(eatenAt),
           });
           invalidateToday(utils);
           utils.subscription.status.invalidate();
@@ -378,28 +377,6 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
     processedFileRef.current = null;
     onClose();
   };
-
-  const fodmapBadge = (level: "low" | "moderate" | "high" | "unknown", interactive = false, onClick?: () => void) => {
-    const styles = {
-      low: "bg-sage-light/60 text-sage-dark",
-      moderate: "bg-sand text-sand-dark",
-      high: "bg-coral-light/60 text-coral",
-      unknown: "bg-muted text-muted-foreground",
-    };
-    return (
-      <button
-        onClick={onClick}
-        className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full ${styles[level]} ${interactive ? "cursor-pointer hover:opacity-80 transition-opacity" : ""}`}
-        disabled={!interactive}
-      >
-        {level === "unknown" ? "FODMAP not rated" : `Estimated ${level} FODMAP`}
-        {interactive && <ChevronDown className="w-2.5 h-2.5 inline ml-0.5" />}
-      </button>
-    );
-  };
-
-  const hasHighFodmap = analyzedFoods.some((f) => f.fodmap === "high");
-  const highFodmapFoods = analyzedFoods.filter((f) => f.fodmap === "high");
 
   return (
     <>
@@ -480,22 +457,14 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                 ) : (
                 <div className="grid grid-cols-2 gap-3">
                   <label
-                    className="border-2 border-dashed border-border rounded-2xl p-6 flex flex-col items-center gap-3 cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-all"
+                    className="relative bg-primary text-primary-foreground rounded-2xl p-4 flex flex-col items-center justify-center gap-2 cursor-pointer focus-within:ring-2 focus-within:ring-ring"
                   >
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Camera className="w-6 h-6 text-primary" />
-                    </div>
-                    <p className="font-medium text-foreground text-sm">Take Photo</p>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      onChange={handleFileSelect}
-                      className="hidden"
-                    />
+                    <Camera className="w-8 h-8" aria-hidden />
+                    <span className="font-semibold text-sm">Take Photo</span>
+                    <input type="file" accept="image/*" capture="environment" onChange={handleFileSelect} className="sr-only" />
                   </label>
                   <label
-                    className="border-2 border-dashed border-border rounded-2xl p-6 flex flex-col items-center gap-3 cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-all"
+                    className="border border-border rounded-2xl p-4 flex flex-col items-center gap-3 cursor-pointer hover:border-primary/40 hover:bg-primary/5 transition-all"
                   >
                     <div className="w-12 h-12 rounded-full bg-sage-light/60 flex items-center justify-center">
                       <Plus className="w-6 h-6 text-sage-dark" />
@@ -631,23 +600,13 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                 </div>
 
                 <div className="rounded-2xl border border-border/50 bg-muted/30 p-3">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">When you ate</p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="datetime-local"
-                      value={eatenAt ?? toLocalInput(Date.now())}
-                      max={toLocalInput(Date.now())}
-                      min={toLocalInput(Date.now() - 30 * 86_400_000)}
-                      onChange={(e) => setEatenAt(e.target.value || null)}
-                      className="flex-1 bg-background border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    />
-                    {eatenAt && (
-                      <button type="button" onClick={() => setEatenAt(null)} className="text-xs font-medium text-primary px-2 py-1">Now</button>
-                    )}
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">Symptom timing and triggers use this time, so set it if you're logging a past meal.</p>
+                  <OnsetField meal value={eatenAt} onChange={setEatenAt} />
                 </div>
 
+                <p className="text-sm text-muted-foreground">
+                  FODMAP estimates describe carbohydrates in a serving. A high estimate can still feel fine for you.
+                  These levels don’t rate how healthy a food is.
+                </p>
                 {/* Editable hint */}
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Sparkles className="w-3.5 h-3.5 text-primary" />
@@ -705,7 +664,6 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                           ) : (
                             <div className="flex items-center gap-2 mb-1">
                               <span className="font-medium text-sm">{food.name}</span>
-                              {food.fodmap === "high" && <AlertTriangle className="w-3.5 h-3.5 text-coral" />}
                             </div>
                           )}
 
@@ -716,11 +674,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                                   key={level}
                                   onClick={() => handleUpdateFodmap(i, level)}
                                   className={`text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full transition-all ${
-                                    food.fodmap === level
-                                      ? level === "low" ? "bg-sage-light/60 text-sage-dark ring-2 ring-sage/30"
-                                        : level === "moderate" ? "bg-sand text-sand-dark ring-2 ring-sand-dark/30"
-                                        : "bg-coral-light/60 text-coral ring-2 ring-coral/30"
-                                      : "bg-muted text-muted-foreground"
+                                    food.fodmap === level ? "bg-foreground text-background" : "bg-muted text-muted-foreground"
                                   }`}
                                 >
                                   {level}
@@ -729,7 +683,9 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                             </div>
                           ) : (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {fodmapBadge(food.fodmap)}
+                              <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-foreground">
+                                {food.fodmap === "unknown" ? "FODMAP not rated" : "FODMAP estimate · " + food.fodmap}
+                              </span>
                               {sensitivitiesIn(food, mySensitivities).map(k => (
                                 <span key={k} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                                   {sensitivityShort(k)}
@@ -840,7 +796,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
 
                       {food.packaged && food.hiddenIngredients.length === 0 && (
                         food.basis === "estimate" && food.fodmap === "moderate" ? (
-                          <p className="mt-2 text-[11px] text-muted-foreground">Ingredients unknown, so this rating is a guess. Scan the label for a firm answer.</p>
+                          <p className="mt-2 text-[11px] text-muted-foreground">Ingredients unknown, so this rating is a guess. Scan the label to check the ingredients.</p>
                         ) : (
                           <p className="mt-2 text-[11px] text-sage-dark">No common FODMAP triggers {food.basis === "estimate" ? "likely" : "in the ingredients"}.</p>
                         )
@@ -899,11 +855,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                               key={level}
                               onClick={() => setNewFoodFodmap(level)}
                               className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-full transition-all ${
-                                newFoodFodmap === level
-                                  ? level === "low" ? "bg-sage-light/60 text-sage-dark ring-2 ring-sage/30"
-                                    : level === "moderate" ? "bg-sand text-sand-dark ring-2 ring-sand-dark/30"
-                                    : "bg-coral-light/60 text-coral ring-2 ring-coral/30"
-                                  : "bg-muted text-muted-foreground"
+                                newFoodFodmap === level ? "bg-foreground text-background" : "bg-muted text-muted-foreground"
                               }`}
                             >
                               {level}
@@ -944,20 +896,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                   )}
                 </AnimatePresence>
 
-                {/* Warning for high FODMAP */}
-                {hasHighFodmap && (
-                  <div className="bg-coral-light/30 border border-coral/20 rounded-xl p-4 flex gap-3">
-                    <AlertTriangle className="w-5 h-5 text-coral shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-foreground">High FODMAP estimate</p>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {highFodmapFoods.map((f) => f.name).join(", ")}{" "}
-                        {highFodmapFoods.length === 1 ? "is" : "are"} estimated high FODMAP. That is a general food estimate, not a finding about you. Log how you feel over the next 4-6 hours.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
+                <p className="text-sm text-center font-medium">Meal time · {timeError(eatenAt, 30) ?? timeLabel(eatenAt)}</p>
                 <div className="flex gap-3">
                   <Button variant="outline" className="flex-1 rounded-xl h-12" onClick={handleClose}>
                     Discard
@@ -965,7 +904,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
                   <Button
                     className="flex-1 rounded-xl h-12 bg-primary hover:bg-primary/90"
                     onClick={handleSave}
-                    disabled={analyzedFoods.length === 0}
+                    disabled={logManual.isPending || analyzedFoods.length === 0 || !!timeError(eatenAt, 30)}
                   >
                     <Save className="w-4 h-4 mr-2" />
                     Save Meal

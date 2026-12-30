@@ -3,6 +3,7 @@
 // followed by that symptom within the window, compared with meals without it.
 // Meals logged less than a window ago are skipped, because their outcome is not known yet.
 
+import { POSITIVE_SYMPTOM_TYPES } from "./today";
 import { FOLLOW_UP_WINDOW_MS } from "./timeline";
 
 // A pattern needs enough repeats to be more than coincidence. Even then it is only "possible":
@@ -216,6 +217,9 @@ export interface TriggerMealRow {
   loggedAt: number;
   /** Food names in the meal, as logged. */
   foods: string[];
+  /** A positive observation can coexist with a symptom. Neither implies a symptom-free period. */
+  positive: boolean;
+  otherSymptom: boolean;
   /** The symptom that followed inside the window (worst one), or null. */
   hit: { at: number; severity: number } | null;
 }
@@ -234,14 +238,16 @@ export function mealsBehindTrigger(
   windowMs: number = FOLLOW_UP_WINDOW_MS,
 ): TriggerMealRow[] {
   const key = norm(name);
-  const ofType = symptoms.filter(s => s.type === symptom);
   return meals
     .filter(m => m.loggedAt <= now - windowMs)
     .filter(m => m.foods.some(f => norm(f.name) === key || (f.hiddenIngredients ?? []).some(h => norm(h) === key)))
     .map(m => {
-      const inWindow = ofType.filter(s => s.loggedAt >= m.loggedAt && s.loggedAt - m.loggedAt <= windowMs);
+      const checkIns = symptoms.filter(s => s.loggedAt >= m.loggedAt && s.loggedAt - m.loggedAt <= windowMs);
+      const inWindow = checkIns.filter(s => s.type === symptom);
+      const positive = checkIns.some(s => POSITIVE_SYMPTOM_TYPES.has(s.type));
+      const otherSymptom = checkIns.some(s => s.type !== symptom && !POSITIVE_SYMPTOM_TYPES.has(s.type));
       const worst = inWindow.length ? inWindow.reduce((a, b) => (b.severity > a.severity ? b : a)) : null;
-      return { id: m.id, loggedAt: m.loggedAt, foods: m.foods.map(f => f.name), hit: worst ? { at: worst.loggedAt, severity: worst.severity } : null };
+      return { id: m.id, loggedAt: m.loggedAt, foods: m.foods.map(f => f.name), positive, otherSymptom, hit: worst ? { at: worst.loggedAt, severity: worst.severity } : null };
     })
     .sort((a, b) => b.loggedAt - a.loggedAt);
 }

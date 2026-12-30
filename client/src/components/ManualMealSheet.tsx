@@ -5,6 +5,8 @@ import { Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
+import { timeError, timeLabel } from "@shared/entryTime";
+import OnsetField from "@/components/OnsetField";
 import { invalidateToday } from "@/lib/invalidateToday";
 
 type MealType = "breakfast" | "lunch" | "dinner" | "snack";
@@ -21,10 +23,6 @@ const LEVELS: { id: Level; label: string }[] = [
 
 const emptyRow = (): Row => ({ name: "", level: "unknown", contains: "", protein: "", fiber: "", open: false });
 
-function toLocalInput(ms: number) {
-  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
-  return d.toISOString().slice(0, 16);
-}
 function defaultMealType(): MealType {
   const h = new Date().getHours();
   return h < 11 ? "breakfast" : h < 15 ? "lunch" : h < 21 ? "dinner" : "snack";
@@ -57,7 +55,9 @@ export default function ManualMealSheet({ open, onClose, onSaved }: { open: bool
   const save = () => {
     const filled = rows.filter(r => r.name.trim());
     if (filled.length === 0) return toast.error("Add at least one food");
-    const ms = eatenAt ? Math.min(new Date(eatenAt).getTime(), Date.now()) : undefined;
+    const error = timeError(eatenAt, 30);
+    if (error) return toast.error(error);
+    const ms = eatenAt === null ? undefined : new Date(eatenAt).getTime();
     logManual.mutate(
       {
         mealType,
@@ -74,7 +74,7 @@ export default function ManualMealSheet({ open, onClose, onSaved }: { open: bool
       },
       {
         onSuccess: () => {
-          toast.success("Meal logged", { description: `${filled.length} item${filled.length > 1 ? "s" : ""} saved` });
+          toast.success("Meal logged", { description: timeLabel(eatenAt) });
           invalidateToday(utils);
           reset();
           onSaved?.();
@@ -98,15 +98,7 @@ export default function ManualMealSheet({ open, onClose, onSaved }: { open: bool
           {MEAL_TYPES.map(m => <button key={m.id} onClick={() => setMealType(m.id)} className={chip(mealType === m.id)}>{m.label}</button>)}
         </div>
 
-        <label className="block text-xs text-muted-foreground mb-4">
-          When you ate
-          <input
-            type="datetime-local" className={`${inputCls} mt-1`}
-            value={eatenAt ?? toLocalInput(Date.now())}
-            max={toLocalInput(Date.now())} min={toLocalInput(Date.now() - 30 * 86_400_000)}
-            onChange={e => setEatenAt(e.target.value || null)}
-          />
-        </label>
+        <div className="mb-4"><OnsetField meal value={eatenAt} onChange={setEatenAt} /></div>
 
         <div className="space-y-3">
           {rows.map((r, i) => (
@@ -151,9 +143,10 @@ export default function ManualMealSheet({ open, onClose, onSaved }: { open: bool
         <textarea className={`${inputCls} mt-3`} rows={2} placeholder="Notes (optional)" value={notes} maxLength={300}
           onChange={e => setNotes(e.target.value)} />
 
+        <p className="mt-3 text-center text-sm font-medium">Meal time · {timeError(eatenAt, 30) ?? timeLabel(eatenAt)}</p>
         <div className="flex gap-2 mt-4">
           <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
-          <Button className="flex-1" onClick={save} disabled={logManual.isPending}>{logManual.isPending ? "Saving..." : "Save meal"}</Button>
+          <Button className="flex-1" onClick={save} disabled={logManual.isPending || !!timeError(eatenAt, 30)}>{logManual.isPending ? "Saving..." : "Save meal"}</Button>
         </div>
       </div>
     </div>

@@ -5,9 +5,9 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { checkOnset, ONSET_MAX_AGE_DAYS } from "@shared/onset";
-
-const toLocalInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+import { ONSET_MAX_AGE_DAYS } from "@shared/onset";
+import { toLocalInput, timeError } from "@shared/entryTime";
+import OnsetField from "./OnsetField";
 
 const LEVELS = [
   { level: 1, label: "Barely", color: "bg-sage text-white border-sage" },
@@ -36,12 +36,12 @@ interface Props {
 }
 
 export default function SeverityBubble({ open, emoji, label, current, busy, onSelect, onClose, onDelete, hideScale, onsetMs, onOnsetSave }: Props) {
-  const [when, setWhen] = useState("");
+  const [when, setWhen] = useState<string | null>(null);
   useEffect(() => { if (open && onsetMs) setWhen(toLocalInput(onsetMs)); }, [open, onsetMs]);
-  const changed = !!onsetMs && when !== "" && when !== toLocalInput(onsetMs);
+  const changed = !!onsetMs && when !== toLocalInput(onsetMs);
   const saveOnset = () => {
-    const ms = new Date(when).getTime();
-    const err = checkOnset(ms, Date.now());
+    const ms = when === null ? Date.now() : new Date(when).getTime();
+    const err = timeError(when, ONSET_MAX_AGE_DAYS);
     if (err) return toast.error(err);
     onOnsetSave?.(ms);
   };
@@ -66,7 +66,7 @@ export default function SeverityBubble({ open, emoji, label, current, busy, onSe
           <motion.div
             role="dialog"
             aria-label={`How severe is ${label}?`}
-            className="relative w-full max-w-sm rounded-3xl bg-card border border-border/50 shadow-2xl p-5"
+            className="relative max-h-[calc(100dvh-8rem)] overflow-y-auto w-full max-w-sm rounded-3xl bg-card border border-border/50 shadow-2xl p-5"
             style={{ transformOrigin: "50% 100%" }}
             initial={{ opacity: 0, scale: 0.6, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -112,19 +112,9 @@ export default function SeverityBubble({ open, emoji, label, current, busy, onSe
             </div>}
             {onOnsetSave && onsetMs && (
               <div className="mt-4">
-                <label className="block text-xs text-muted-foreground">
-                  When did it start?
-                  <input
-                    type="datetime-local"
-                    className="mt-1 w-full h-11 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
-                    value={when}
-                    max={toLocalInput(Date.now())}
-                    min={toLocalInput(Date.now() - ONSET_MAX_AGE_DAYS * 86_400_000)}
-                    onChange={e => setWhen(e.target.value)}
-                  />
-                </label>
+                <OnsetField value={when} onChange={setWhen} />
                 {changed && (
-                  <button type="button" disabled={busy} onClick={saveOnset} className="mt-2 w-full py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
+                  <button type="button" disabled={busy || !!timeError(when, ONSET_MAX_AGE_DAYS)} onClick={saveOnset} className="mt-2 w-full py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">
                     Update start time
                   </button>
                 )}

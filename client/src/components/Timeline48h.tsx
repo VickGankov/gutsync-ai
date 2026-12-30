@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { UtensilsCrossed, AlertCircle, Clock } from "lucide-react";
+import { UtensilsCrossed, Clock } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { formatTimeAgo, getSymptomEmoji, getSymptomLabel } from "@/lib/store";
@@ -17,7 +17,6 @@ type TimelineEvent = {
   detail: string;
   severity?: number;
   emoji?: string;
-  hasHighFodmap?: boolean;
 };
 
 export default function Timeline48h() {
@@ -41,7 +40,6 @@ export default function Timeline48h() {
           timestamp: m.loggedAt,
           label: m.mealType.charAt(0).toUpperCase() + m.mealType.slice(1),
           detail: foods.map((f: FoodItem) => f.name).join(', '),
-          hasHighFodmap: foods.some((f: FoodItem) => f.fodmap === 'high'),
         };
       });
 
@@ -83,9 +81,7 @@ export default function Timeline48h() {
             >
               <div className={`absolute left-[-16px] top-1.5 w-3 h-3 rounded-full border-2 ${
                 event.type === 'meal'
-                  ? event.hasHighFodmap
-                    ? 'bg-coral-light border-coral'
-                    : 'bg-sage-light border-sage'
+                  ? 'bg-muted border-muted-foreground'
                   : event.severity && event.severity >= 4
                     ? 'bg-coral border-coral'
                     : 'bg-sand border-sand-dark'
@@ -100,9 +96,6 @@ export default function Timeline48h() {
                       <span className="text-sm">{event.emoji}</span>
                     )}
                     <span className="text-xs font-semibold text-foreground">{event.label}</span>
-                    {event.hasHighFodmap && (
-                      <AlertCircle className="w-3 h-3 text-coral" />
-                    )}
                   </div>
                   <span className="text-[10px] text-muted-foreground">{formatTimeAgo(event.timestamp)}</span>
                 </div>

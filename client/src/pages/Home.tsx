@@ -32,7 +32,7 @@ import MealTile from "@/components/MealTile";
 import ChallengeLink from "@/components/ChallengeLink";
 import { openMealCapture } from "@/lib/captureBus";
 import { currentChallengeDay } from "@shared/reintro";
-import { Activity, Utensils, Smile, Milk, Sprout } from "lucide-react";
+import { Activity, Camera, Smile, Milk, Sprout } from "lucide-react";
 
 const container = {
   hidden: { opacity: 0 },
@@ -258,7 +258,7 @@ export default function Home() {
             <Leaf className="w-10 h-10 text-primary mx-auto mb-3" />
             <h2 className="text-lg font-display mb-2">Sign in to start tracking</h2>
             <p className="text-sm text-muted-foreground mb-5">
-              Log your meals, track your symptoms, and discover which foods trigger your discomfort.
+              Log your meals, track your symptoms, and explore what you notice after eating.
             </p>
             <Button
               onClick={handleSignIn}
@@ -351,6 +351,27 @@ export default function Home() {
           </button>
         </motion.div>
 
+        <motion.div variants={item} className="grid grid-cols-2 gap-2 mb-4">
+          <button type="button" onClick={openMealCapture}
+            className="col-span-2 flex items-center gap-4 text-left rounded-2xl bg-primary text-primary-foreground px-5 py-4 shadow-sm active:scale-[0.99]">
+            <Camera aria-hidden className="size-8 shrink-0" />
+            <span className="flex-1">
+              <span className="block text-lg font-semibold">Log a meal</span>
+              <span className="block text-sm">Take a photo, upload one or type</span>
+            </span>
+            <ChevronRight aria-hidden className="size-5" />
+          </button>
+          {[
+            { label: "Log symptom", Icon: Activity, color: "text-coral", href: "/log?tab=symptoms&add=symptom" },
+            { label: "Feeling good", Icon: Smile, color: "text-sage-dark", href: "/log?tab=symptoms&add=positive" },
+          ].map(({ label, Icon, color, href }) => (
+            <Link key={label} href={href} className="flex justify-center items-center gap-2 text-center bg-card rounded-2xl border py-3 px-1 hover:border-primary/60">
+              <Icon aria-hidden className={"size-5 " + color} />
+              <span className="text-xs font-semibold">{label}</span>
+            </Link>
+          ))}
+        </motion.div>
+
         <motion.div variants={item} className="mb-4">
           <Link href="/insights" className="flex gap-2 items-center rounded-3xl p-5 bg-primary/10 border border-primary/25 hover:border-primary/60">
             <div className="min-w-0 flex-1">
@@ -363,26 +384,10 @@ export default function Home() {
               <p className="text-sm mt-2 leading-relaxed">
                 {topCorrelation ? `You logged ${topCorrelation.symptom} after ${topCorrelation.hits} of ${topCorrelation.exposures} meals with ${topCorrelation.trigger}.` : "Log meals and how you feel afterward. We’ll compare foods that repeat across several days."}
               </p>
-              <p className="text-sm font-semibold mt-3 text-primary">{topCorrelation ? "See comparison" : "How patterns work"} →</p>
+              <p className="text-sm font-semibold mt-3 text-primary">{topCorrelation ? "Compare meals" : "How patterns work"} →</p>
             </div>
             <Illustration aria-hidden strokeWidth={1} className="w-1/5 h-auto text-primary/60" />
           </Link>
-        </motion.div>
-
-        <motion.div variants={item} className="grid grid-cols-3 gap-2 mb-4">
-          <button type="button" onClick={openMealCapture} className="flex flex-col justify-center items-center gap-2 text-center bg-card rounded-2xl border py-4 px-1 hover:border-primary/60">
-            <Utensils aria-hidden className="size-7 text-primary" />
-            <span className="text-xs font-semibold">Log meal</span>
-          </button>
-          {[
-            { label: "Log symptom", Icon: Activity, color: "text-coral", href: "/log?tab=symptoms&add=symptom" },
-            { label: "Feeling good", Icon: Smile, color: "text-sage-dark", href: "/log?tab=symptoms&add=positive" },
-          ].map(({ label, Icon, color, href }) => (
-            <Link key={label} href={href} className="flex flex-col justify-center items-center gap-2 text-center bg-card rounded-2xl border py-4 px-1 hover:border-primary/60">
-              <Icon aria-hidden className={"size-7 " + color} />
-              <span className="text-xs font-semibold">{label}</span>
-            </Link>
-          ))}
         </motion.div>
 
         {active && <ChallengeLink challenge={active} />}
@@ -459,7 +464,7 @@ export default function Home() {
             <Sparkles className="w-8 h-8 text-primary mx-auto mb-3" />
             <h3 className="font-display text-lg mb-1">Start tracking</h3>
             <p className="text-sm text-muted-foreground">
-              Tap the camera button below to log your first meal. Triggerplate will help identify food triggers and hidden ingredients.
+              Tap Log a meal to start. Check the suggested ingredients, then record how you feel later.
             </p>
           </motion.div>
         )}
@@ -469,7 +474,7 @@ export default function Home() {
           <motion.div variants={item} className="mb-4">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg">Recent Meals</h2>
-              <Link href="/log">
+              <Link href="/log?tab=food">
                 <span className="text-xs text-primary font-medium">View all</span>
               </Link>
             </div>
@@ -493,7 +498,7 @@ export default function Home() {
           <motion.div variants={item} className="mb-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg">Recent Symptoms</h2>
-              <Link href="/log">
+              <Link href="/log?tab=symptoms">
                 <span className="text-xs text-primary font-medium">View all</span>
               </Link>
             </div>

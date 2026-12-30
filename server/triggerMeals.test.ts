@@ -35,3 +35,18 @@ describe("meals behind a comparison", () => {
     expect(sinceMeal(0, 20 * 60_000)).toBe("20 min later");
   });
 });
+
+it("distinguishes a missing record, a positive check-in and other symptoms without changing hits", () => {
+  const meals = [1, 2, 3, 4].map(id => ({ id, foods: food("Rice"), loggedAt: NOW - id * DAY }));
+  const observations = [
+    { type: "improved_mood", loggedAt: meals[0].loggedAt + 6 * H, severity: 2 },
+    { type: "nausea", loggedAt: meals[1].loggedAt + H, severity: 3 },
+    { type: "better_sleep", loggedAt: meals[2].loggedAt + 6 * H + 1, severity: 1 },
+    { type: "energy_boost", loggedAt: meals[3].loggedAt + H, severity: 2 },
+    { type: "bloating", loggedAt: meals[3].loggedAt + 2 * H, severity: 4 },
+  ];
+  const rows = mealsBehindTrigger(meals, observations, "rice", "bloating", NOW);
+  expect(rows.map(r => [r.positive, r.otherSymptom, r.hit?.severity])).toEqual([
+    [true, false, undefined], [false, true, undefined], [false, false, undefined], [true, false, 4],
+  ]);
+});
