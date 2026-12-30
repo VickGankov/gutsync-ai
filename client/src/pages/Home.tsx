@@ -86,6 +86,9 @@ function QuickSymptomLog({ onLogged }: { onLogged: () => void }) {
       <div className="flex items-center gap-2 mb-2.5">
         <Zap className="w-4 h-4 text-primary" />
         <p className="text-sm font-medium text-foreground">How are you feeling?</p>
+        <Link href="/log?tab=symptoms&add=symptom" className="ml-auto py-2 text-xs font-semibold text-primary">
+          Log multiple →
+        </Link>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         {QUICK_SYMPTOMS.map(({ type, emoji, label }) => (
