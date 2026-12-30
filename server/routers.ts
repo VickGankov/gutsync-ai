@@ -1,3 +1,4 @@
+import { foodWeek } from "@shared/foodWeek";
 import { firstTriggerProgress } from "../shared/triggerProgress";
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -13,7 +14,10 @@ import bcrypt from "bcrypt";
 import { hasFeature, founderCodeMatches, type GatedFeature } from "@shared/plans";
 import { confirmationFor, type FinishedChallenge } from "@shared/triggerConfirm";
 import { gutScore, trackingStreak } from "@shared/gutScore";
-import { billingConfigured, priceFor, stripe } from "./stripe";
+import { OFFER_VERSION } from "@shared/launch";
+import { getLaunchAvailability, partnersEnabled } from "./offers";
+import { currentBill, cancelWeb, startCheckout, abandon, openOrder } from "./billing";
+import { billingConfigured, stripe } from "./stripe";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import {
@@ -25,7 +29,7 @@ import {
   updateMeal,
   deleteMeal,
   getMealsByUser,
-  getMealsInRange,
+  getMealsInRange, getWeekChecks,
   createSymptom,
   createSymptoms,
   getSymptomsByUser,
@@ -94,7 +98,6 @@ import { classifyIngredients } from "../shared/ingredients";
 import { TRPCError } from "@trpc/server";
 import type { MealFood } from "../drizzle/schema";
 
-// Free tier: 3 AI scans per day
 
 function getRequestBaseUrl(req: { protocol?: string; headers?: Record<string, string | string[] | undefined>; get?: (name: string) => string | undefined }) {
   const origin = req.get?.('origin') || req.headers?.origin;
@@ -325,7 +328,26 @@ function symptomRow(input: z.infer<typeof symptomInput>, userId: number, loggedA
   };
 }
 
+const weekInput = z.object({
+  timeZone: z.string().max(80).refine(zone => {
+    try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; }
+  }),
+  weeksAgo: z.number().int().min(0).max(3),
+});
+
+async function loadFoodWeek(userId: number, { timeZone, weeksAgo }: z.infer<typeof weekInput>) {
+  const now = Date.now();
+  const from = now - (15 + weeksAgo * 7) * 86_400_000;
+  const [meals, checks] = await Promise.all([getMealsInRange(userId, from, now), getWeekChecks(userId, from, now)]);
+  return foodWeek(meals.map(m => ({ id: m.id, loggedAt: m.loggedAt, foods: m.foods as MealFood[] })), checks, now, timeZone, weeksAgo);
+}
+
 export const appRouter = router({
+  launchInfo: publicProcedure.query(async () => {
+    const url = process.env.MAILERLITE_PUBLIC_FORM || "";
+    const signup = process.env.ENABLE_CAPTURE === "true" && /^https:\/\/(?:[a-z0-9-]+\.)*(?:mailerlite\.com|mailerpage\.com|subscribepage\.io|subscribepage\.com|mailerlite\.io)\/[-a-zA-Z0-9_/.]+$/.test(url) ? url : null;
+    return { signup, remaining: await getLaunchAvailability().catch(()=>null) };
+  }),
   system: systemRouter,
   auth: router({
     /** Only fields the app needs. The full row holds the password hash, which must never reach the browser. */
@@ -728,6 +750,7 @@ export const appRouter = router({
           }
         }
         const sub = await getSubscription(ctx.user.id);
+        if (billingConfigured() && await openOrder(ctx.user.id)) throw new TRPCError({code:"BAD_REQUEST",message:"Close checkout in Plan & billing before deleting this account."});
         if (sub?.tier === "premium" && !(sub.expiresAt && sub.expiresAt < Date.now())) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Cancel your subscription first so you are not billed again, then delete your account." });
         }
@@ -1318,6 +1341,21 @@ export const appRouter = router({
   }),
 
   insights: router({
+    foodWeek: protectedProcedure.input(weekInput).query(async ({ ctx, input }) => {
+      const premium = !ENV.paywallEnabled || hasFeature((await getEntitlement(ctx.user.id)).plan, "weekly", true);
+      if (input.weeksAgo > 0 && !premium) throw new TRPCError({ code: "FORBIDDEN", message: "PREMIUM_REQUIRED:weekly" });
+      const { current, previous, foods, pattern } = await loadFoodWeek(ctx.user.id, input);
+      const snapshot = { start: current.start, end: current.end, meals: current.meals, mealDays: current.mealDays, checkDays: current.checkDays };
+      return { snapshot, detail: premium ? { current, previous, foods, pattern: pattern ?? null } : null };
+    }),
+    explainWeek: protectedProcedure.input(weekInput).mutation(async ({ ctx, input }) => {
+      await requireFeature(ctx.user.id, "weekly");
+      const { pattern, current } = await loadFoodWeek(ctx.user.id, input);
+      if (!pattern) throw new TRPCError({ code: "NOT_FOUND", message: "No qualifying food pattern for this week." });
+      const explanation = await getOrCreateExplanation(ctx.user.id, pattern);
+      return { week: current.start, key: triggerKey(pattern), explanation };
+    }),
+
     correlations: protectedProcedure.query(async ({ ctx }) => {
       return getCorrelationsByUser(ctx.user.id);
     }),
@@ -1432,6 +1470,7 @@ export const appRouter = router({
       return {
         tier: sub?.tier ?? 'free',
         plan: ent.plan,
+
         isPremium: ent.plan === 'premium',
         isFounder: ent.founderAt != null,
         isTester: ent.founderAt == null && ent.testerAt != null,
@@ -1489,25 +1528,22 @@ export const appRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message });
       }),
 
-    /** Starts a Stripe Checkout session for the paid plan and returns the page to send the person to. */
+    details: protectedProcedure.query(({ ctx }) => currentBill(ctx.user.id)),
+    cancel: protectedProcedure.input(z.object({ confirm: z.literal(true) })).mutation(({ctx}) => cancelWeb(ctx.user.id,ctx.user.email)),
+    offers: protectedProcedure.query(async ({ctx}) => {
+      const [sub,order]=await Promise.all([getSubscription(ctx.user.id),openOrder(ctx.user.id)]);
+      return { held:!!order, remaining:sub ? null : await getLaunchAvailability(), partners:!sub && partnersEnabled() };
+    }),
+    abandon: protectedProcedure.mutation(({ctx})=>abandon(ctx.user.id)),
     checkout: protectedProcedure
-      .input(z.object({ interval: z.enum(["month", "year"]) }))
+      .input(z.object({ interval: z.enum(["month", "year","founding","partner"]), consent:z.literal(true),version:z.literal(OFFER_VERSION), code:z.string().trim().max(48).optional() }))
       .mutation(async ({ ctx, input }) => {
         if (!billingConfigured()) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Payments aren't switched on yet." });
-        const base = (process.env.APP_BASE_URL || getRequestBaseUrl(ctx.req) || "https://triggerplate.com").replace(/\/+$/, "");
-        const sub = await getSubscription(ctx.user.id);
-        const session = await stripe().checkout.sessions.create({
-          mode: "subscription",
-          line_items: [{ price: priceFor(input.interval), quantity: 1 }],
-          client_reference_id: String(ctx.user.id),
-          ...(sub?.stripeCustomerId ? { customer: sub.stripeCustomerId } : ctx.user.email ? { customer_email: ctx.user.email } : {}),
-          subscription_data: { metadata: { userId: String(ctx.user.id) } },
-          allow_promotion_codes: true,
-          success_url: `${base}/profile?upgraded=1`,
-          cancel_url: `${base}/profile`,
-        });
-        if (!session.url) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not start checkout." });
-        return { url: session.url };
+        const ent = await getEntitlement(ctx.user.id);
+        if (ent.plan !== "free" || !ctx.user.birthDate || !ctx.user.termsAcceptedAt || !ctx.user.email || isDemoAccount(ctx.user)) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Check your plan before upgrading." });
+        }
+        return startCheckout(ctx.user.id,ctx.user.email,input.interval,input.code??"");
       }),
 
     /** Stripe's hosted page for cancelling, changing card or downloading receipts. */

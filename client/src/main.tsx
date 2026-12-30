@@ -11,7 +11,7 @@ import "./lib/install";
 import { captureInviteFromUrl } from "./lib/invite";
 import { initAnalytics, track } from "./lib/analytics";
 
-initAnalytics();
+if (window.location.pathname !== "/quiz") initAnalytics();
 const inviteFromLink = captureInviteFromUrl();
 if (inviteFromLink) track("invite_link", { code: inviteFromLink });
 

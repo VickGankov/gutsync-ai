@@ -1,3 +1,5 @@
+import Quiz from "./pages/Quiz";
+import {safeNext} from "@shared/googleAuth";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -30,7 +32,7 @@ import ResetPassword from "./pages/ResetPassword";
 
 const AUTH_ROUTE = "/auth";
 const PROTECTED_PATHS = new Set(["/", "/log", "/insights", "/reintro", "/progress", "/profile", "/billing"]);
-const PUBLIC_INFO_PATHS = new Set(["/privacy", "/terms", "/refunds", "/disclaimer", "/health-data-privacy"]);
+const PUBLIC_INFO_PATHS = new Set(["/quiz","/privacy", "/terms", "/refunds", "/disclaimer", "/health-data-privacy"]);
 
 function buildAuthPath(pathname: string) {
   return pathname && pathname !== "/"
@@ -68,7 +70,7 @@ function Router({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
 
     const next = new URLSearchParams(window.location.search).get("next");
-    setLocation(next || "/");
+    setLocation(safeNext(next));
   }, [isAuthenticated, isAuthActionRoute, isProtectedPath, loading, location, setLocation]);
 
   if (loading && isProtectedPath) {
@@ -111,6 +113,7 @@ function Router({ auth }: { auth: ReturnType<typeof useAuth> }) {
         <Route path="/progress/doses" component={DoseLog} />
         <Route path="/profile" component={Profile} />
         <Route path="/billing" component={Billing} />
+        <Route path="/quiz" component={Quiz} />
         <Route path="/privacy" component={PrivacyPolicy} />
         <Route path="/terms" component={Terms} />
         <Route path="/refunds" component={Refunds} />

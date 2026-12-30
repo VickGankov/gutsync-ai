@@ -1,6 +1,8 @@
+import {openMealCapture} from "@/lib/captureBus";
 // Triggerplate — Insights Page
 // Triggers are found by counting (shared/triggers.ts). The AI only explains a pattern, on demand.
 
+import FoodWeek from "@/components/FoodWeek";
 import { MealComparison } from "@/components/MealComparison";
 import ChallengeLink from "@/components/ChallengeLink";
 import { patternAction } from "@shared/patternAction";
@@ -341,6 +343,19 @@ export default function Insights() {
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
       )}
+
+      {!isLoading && isAuthenticated && (mealsQuery.isSuccess && !meals.length && !triggers.length ?
+        <section className="mb-5 rounded-3xl bg-card border p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Example · Fictional diary</p>
+          <h2 className="font-display text-2xl mt-2">A week with and without milk</h2>
+          <p className="text-sm mt-2">Bloating within six hours appeared more often after meals with milk in this example. Other ingredients could explain the difference.</p>
+          {([["With milk",3,4],["Other meals",1,6]] as const).map(([label,n,total])=><div className="mt-3" key={label}>
+            <div className="flex justify-between text-sm"><span>{label}</span><span>{n} of {total} meals</span></div>
+            <div className="h-2 rounded-full bg-muted mt-1"><div className="rounded-full h-full bg-primary" style={{width:(100*n/total)+"%"}}/></div>
+          </div>)}
+          <p className="text-sm my-4">This example stays out of your records. Log a meal to start your own comparison.</p>
+          <button onClick={openMealCapture} className="w-full block text-center bg-primary text-primary-foreground p-3 rounded-xl">Log my first meal</button>
+        </section> : <FoodWeek />)}
 
       {/* Correlations */}
       {!isLoading && (

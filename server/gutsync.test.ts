@@ -12,6 +12,7 @@ vi.mock("./db", () => ({
   getUserByOpenId: vi.fn(),
   createMeal: vi.fn().mockResolvedValue(1),
   getMealsByUser: vi.fn().mockResolvedValue([]),
+  getWeekChecks: vi.fn().mockResolvedValue([]),
   getMealsInRange: vi.fn().mockResolvedValue([]),
   createSymptom: vi.fn().mockResolvedValue(1),
   createSymptoms: vi.fn().mockResolvedValue(undefined),
@@ -686,7 +687,7 @@ describe("Triggerplate Server Procedures", () => {
       expect(result.scansRemaining).toBe(4);
     });
 
-    it("returns premium status with the 50 a day limit", async () => {
+    it("returns premium status with the 10 a day limit", async () => {
       vi.mocked(db.getSubscription).mockResolvedValue({
         id: 1, userId: 1, tier: "premium", rcCustomerId: "rc_123",
         productId: "gutsync_premium_monthly", platform: "ios",
@@ -702,11 +703,11 @@ describe("Triggerplate Server Procedures", () => {
 
       expect(result.tier).toBe("premium");
       expect(result.isPremium).toBe(true);
-      expect(result.dailyLimit).toBe(50);
-      expect(result.scansRemaining).toBe(40);
+      expect(result.dailyLimit).toBe(10);
+      expect(result.scansRemaining).toBe(0);
     });
 
-    it("returns founder status with the 20 a day limit", async () => {
+    it("returns founder status with the 10 a day limit", async () => {
       vi.mocked(db.getSubscription).mockResolvedValue(null);
       vi.mocked(db.getEntitlement).mockResolvedValue(ent("founder"));
       vi.mocked(db.getTodayScanCount).mockResolvedValue(5);
@@ -714,7 +715,7 @@ describe("Triggerplate Server Procedures", () => {
       expect(result.plan).toBe("founder");
       expect(result.isFounder).toBe(true);
       expect(result.isPremium).toBe(false);
-      expect(result.scansRemaining).toBe(15);
+      expect(result.scansRemaining).toBe(5);
     });
   });
 
@@ -778,12 +779,26 @@ describe("Triggerplate Server Procedures", () => {
   describe("plan limits and the paywall", () => {
     afterEach(() => { ENV.paywallEnabled = false; });
 
-    it("stops a founder at 20 with a plain message, not the upgrade prompt", async () => {
+    it("keeps the weekly snapshot free and the historical comparisons and explanations private", async () => {
+      ENV.paywallEnabled = true;
+      vi.mocked(db.getEntitlement).mockResolvedValue(ent("free"));
+      const api = appRouter.createCaller(createAuthContext()).insights;
+      const input = { weeksAgo: 0, timeZone: "UTC" };
+      expect((await api.foodWeek(input)).detail).toBeNull();
+      await expect(api.foodWeek({...input, weeksAgo: 1})).rejects.toThrow("PREMIUM_REQUIRED");
+      await expect(api.explainWeek(input)).rejects.toThrow("PREMIUM_REQUIRED");
+      vi.mocked(db.getEntitlement).mockResolvedValue(ent("premium"));
+      expect((await api.foodWeek({...input, weeksAgo: 3})).detail).toBeTruthy();
+      await expect(api.foodWeek({...input, weeksAgo: 4})).rejects.toThrow();
+      await expect(api.foodWeek({...input, timeZone: "Unknown"})).rejects.toThrow();
+    });
+
+    it("stops a founder at 10 with a plain message, not the upgrade prompt", async () => {
       vi.mocked(db.getEntitlement).mockResolvedValue(ent("founder"));
-      vi.mocked(db.getTodayScanCount).mockResolvedValue(20);
+      vi.mocked(db.getTodayScanCount).mockResolvedValue(10);
       const b64 = Buffer.from("x").toString("base64");
       const p = appRouter.createCaller(createAuthContext()).meals.analyzePhoto({ imageBase64: b64, mimeType: "image/jpeg" });
-      await expect(p).rejects.toThrow(/20 scans/);
+      await expect(p).rejects.toThrow(/10 scans/);
     });
 
     it("locks labs for free users only when the paywall is on", async () => {
@@ -891,9 +906,14 @@ describe("Triggerplate Server Procedures", () => {
   });
 
   describe("subscription.checkout", () => {
+    it("rejects missing or stale consent",async()=>{
+      const c=appRouter.createCaller(createAuthContext());
+      await expect(c.subscription.checkout({interval:"founding",consent:true,version:"expired"} as any)).rejects.toThrow();
+      for(const consent of [false,undefined]) await expect(c.subscription.checkout({interval:"founding",consent,version:"2026-12-30-v1"} as any)).rejects.toThrow();
+    });
     it("refuses when payments are not configured", async () => {
       const caller = appRouter.createCaller(createAuthContext());
-      await expect(caller.subscription.checkout({ interval: "month" })).rejects.toThrow(/aren't switched on/);
+      await expect(caller.subscription.checkout({ interval: "month", consent:true, version:"2026-12-30-v1" })).rejects.toThrow(/aren't switched on/);
     });
     it("has no client-side way to grant premium", async () => {
       const caller = appRouter.createCaller(createAuthContext()) as any;

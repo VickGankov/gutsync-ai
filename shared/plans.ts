@@ -2,13 +2,13 @@
 // scan limit; premium is the paid tier. Gated features only lock when the paywall is switched on.
 
 export type Plan = "free" | "tester" | "founder" | "premium";
-export type GatedFeature = "labs" | "protocol" | "report" | "calories";
+export type GatedFeature = "labs" | "protocol" | "report" | "calories" | "weekly";
 
-export const SCAN_LIMITS: Record<Plan, number> = { free: 5, tester: 10, founder: 20, premium: 50 };
-export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol", "report", "calories"];
+export const SCAN_LIMITS: Record<Plan, number> = { free: 5, tester: 10, founder: 10, premium: 10 };
+export const GATED_FEATURES: GatedFeature[] = ["labs", "protocol", "report", "calories", "weekly"];
 export const MAX_FOUNDERS_DEFAULT = 30;
 /** What premium costs on the web (USD). Keep in step with the Stripe prices. */
-export const PRICES = { month: 9.99, year: 99 } as const;
+export const PRICES = { month: 9.99, year: 99, founding: 59 } as const;
 
 export function scanLimitFor(plan: Plan): number {
   return SCAN_LIMITS[plan];
@@ -28,7 +28,7 @@ export function resolvePlan(opts: { premium: boolean; founder: boolean; tester?:
 }
 
 export function featureLabel(f: GatedFeature): string {
-  return f === "labs" ? "Lab results" : f === "report" ? "The doctor report" : f === "calories" ? "Calorie insights" : "The reintroduction protocol";
+  return f === "weekly" ? "Weekly review" : f === "labs" ? "Lab results" : f === "report" ? "The doctor report" : f === "calories" ? "Calorie insights" : "The reintroduction protocol";
 }
 
 /** Case-insensitive, whitespace-tolerant compare of a typed code against the configured one. */
@@ -46,4 +46,9 @@ export function friendlyPlanError(message: string): string {
   const m = /^PREMIUM_REQUIRED:(labs|protocol|report)/.exec(message);
   if (!m) return message;
   return `${featureLabel(m[1] as GatedFeature)} ${m[1] === "labs" ? "are" : "is"} part of the paid plan.`;
+}
+
+/** Preserve the advertised allowance on pre-launch memberships. */
+export function memberLimit(plan: Plan, existingPaid: boolean, existingFounder: boolean): number {
+  return Math.max(scanLimitFor(plan), existingPaid ? 50 : 0, existingFounder ? 20 : 0);
 }

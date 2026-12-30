@@ -955,7 +955,7 @@ export default function FoodCaptureModal({ open, onClose, initialMode = "camera"
         onClose={() => setShowPaywall(false)}
         onSuccess={() => {
           setShowPaywall(false);
-          toast.success("Premium activated! You now have unlimited scans.");
+          toast.success("Premium activated. Your new daily scan allowance is ready.");
         }}
         scansUsed={paywallScansUsed}
         dailyLimit={subStatus?.dailyLimit ?? 3}

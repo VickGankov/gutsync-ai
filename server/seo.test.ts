@@ -94,9 +94,9 @@ describe("home route", () => {
     const r: any = { status: vi.fn(() => r), type: vi.fn(() => r), set: vi.fn(() => r), send: vi.fn(() => r) };
     return r;
   };
-  it("shows the landing page to logged-out visitors", () => {
+  it("shows the landing page to logged-out visitors", async () => {
     const r = res(), next = vi.fn();
-    setup()["/"]({ headers: {} }, r, next);
+    await setup()["/"]({ headers: {} }, r, next);
     expect(r.send).toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });

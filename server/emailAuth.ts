@@ -42,6 +42,14 @@ async function sendPasswordResetEmail(email: string, resetUrl: string) {
   const html = `<p>You requested a password reset for Triggerplate.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 1 hour. If you didn't ask for this, you can ignore this email.</p>`;
   const text = `You requested a password reset for Triggerplate.\n\nReset your password: ${resetUrl}\n\nThis link expires in 1 hour. If you didn't ask for this, you can ignore this email.`;
 
+  return sendTransactional(email, subject, text, html);
+}
+
+export function senderConfigured() {
+  return smtpConfigured() || !!(process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL);
+}
+
+export async function sendTransactional(email: string, subject: string, text: string, html?: string) {
   if (smtpConfigured()) {
     const nodemailer = await import('nodemailer');
     const port = Number(process.env.SMTP_PORT || 465);
@@ -66,13 +74,14 @@ async function sendPasswordResetEmail(email: string, resetUrl: string) {
 
   if (!resendKey || !fromEmail) {
     if (process.env.NODE_ENV !== "production") {
-      console.warn(`[Auth] Password reset link for ${email}: ${resetUrl}`);
+      console.warn("[Email] Missing sender configuration");
     }
-    throw new Error("Password reset email is not configured: set SMTP_HOST/SMTP_USER/SMTP_PASS or RESEND_API_KEY/RESEND_FROM_EMAIL.");
+    throw new Error("Email delivery is not configured.");
   }
 
   const response = await fetch(process.env.RESEND_API_URL || 'https://api.resend.com/emails', {
     method: 'POST',
+    signal: AbortSignal.timeout(10000),
     headers: {
       Authorization: `Bearer ${resendKey}`,
       'Content-Type': 'application/json',
@@ -81,8 +90,7 @@ async function sendPasswordResetEmail(email: string, resetUrl: string) {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Failed to send reset email: ${errorText}`);
+    throw new Error("Email provider rejected delivery");
   }
 }
 

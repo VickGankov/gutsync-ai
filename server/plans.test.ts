@@ -7,14 +7,14 @@ describe("plans", () => {
     expect(resolvePlan({ premium: false, founder: true })).toBe("founder");
     expect(resolvePlan({ premium: false, founder: false })).toBe("free");
   });
-  it("testers get every feature at 10 scans, between free and founders", () => {
+  it("testers get every feature at 10 scans", () => {
     expect(resolvePlan({ premium: false, founder: false, tester: true })).toBe("tester");
     expect(resolvePlan({ premium: false, founder: true, tester: true })).toBe("founder");
     expect(scanLimitFor("tester")).toBe(10);
     expect(hasFeature("tester", "labs", true)).toBe(true);
   });
   it("uses the agreed scan limits", () => {
-    expect([scanLimitFor("free"), scanLimitFor("founder"), scanLimitFor("premium")]).toEqual([5, 20, 50]);
+    expect([scanLimitFor("free"), scanLimitFor("founder"), scanLimitFor("premium")]).toEqual([5, 10, 10]);
     expect(SCAN_LIMITS.free).toBeLessThan(SCAN_LIMITS.founder);
   });
   it("only locks gated features for free users once the paywall is on", () => {

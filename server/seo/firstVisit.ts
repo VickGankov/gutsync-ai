@@ -1,10 +1,16 @@
 // Public, fictional data only. Native disclosures also work without JavaScript.
-export const firstVisit = (paid: boolean) => `
+export const firstVisit = (paid: boolean, available: number | null = null) => `
 <section class="intro wide">
   <div class="pitch">
     <h1>What’s behind your <em>bloating?</em></h1>
     <p>Snap a meal, log how you feel, and see which foods show up before symptoms.</p>
-    <a class="btn" href="/auth">Start free →</a>
+    ${available ? `<div class="launch">
+      <strong>Founding Annual · ${available} of 50 spots available</strong>
+      <span>14 days free with a card, then $59 a year while subscribed. Standard annual plan $99. Cancel in Plan &amp; billing before the trial ends to avoid the charge.</span>
+      <span>Some spots may be held at checkout. <a href="/terms">Offer terms</a></span>
+      <a href="/auth?mode=signup&amp;next=/billing">Review trial →</a>
+    </div>` : ""}
+    <a class="btn" href="/auth">${available ? "Sign up free" : "Start free"} →</a>
     <small>${paid ? "Free plan" : "Free during beta"} · No card required</small>
   </div>
   <div class="example">
@@ -36,6 +42,7 @@ export const firstVisitStyle = `<style>
 header.site{border:0;padding-top:8px}.logo{display:flex;gap:9px;align-items:center}
 .logo:before{content:"";width:30px;height:30px;background:url(/favicon.svg) center/contain no-repeat}
 .intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;padding-block:46px}
+.pitch .launch{border:1px solid #9fbe4f73;background:#cfed5610;border-radius:16px;padding:14px 16px;margin-bottom:16px}.launch strong{color:var(--brand);font-size:1.05rem}.pitch .launch span{display:block;color:#e4e2df;font-size:.86rem;margin-top:5px;line-height:1.4}.launch a{color:inherit;text-decoration:underline}
 .pitch h1{font:400 clamp(42px,5.3vw,66px)/1.04 "DM Serif Display",Georgia,serif;letter-spacing:-.025em;margin:0}
 .pitch em{color:var(--brand);font-style:normal}
 .intro p{line-height:1.5;margin:12px 0 20px}.pitch p{color:#e4e2df;font-size:1.1rem}

@@ -6,6 +6,7 @@ import { ChevronRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import Paywall from "@/components/Paywall";
+import { PRICES } from "@shared/plans";
 import { track } from "@/lib/analytics";
 
 export default function BillingCard() {
@@ -40,7 +41,7 @@ export default function BillingCard() {
       <ChevronRight className="w-4 h-4" />
     </Link>
   );
-  if (!d.billingEnabled) return detail;
+  if (!d.billingEnabled || d.isFounder || d.isTester) return detail;
 
   if (d.isPremium) {
     return (
@@ -49,7 +50,7 @@ export default function BillingCard() {
         <Sparkles className="w-5 h-5 text-primary shrink-0" />
         <div className="flex-1">
           <p className="text-sm font-semibold">Premium</p>
-          <p className="text-xs text-muted-foreground">Labs, protocol and extra scans.</p>
+          <p className="text-xs text-muted-foreground">Weekly reviews, food challenges and reports.</p>
         </div>
         {d.canManageBilling && (
           <button onClick={() => portal.mutate()} disabled={portal.isPending} className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1.5 rounded-full">
@@ -67,7 +68,7 @@ export default function BillingCard() {
         <Sparkles className="w-5 h-5 text-primary shrink-0" />
         <div className="flex-1">
           <p className="text-sm font-semibold">Go Premium</p>
-          <p className="text-xs text-muted-foreground">$9.99/month or $99/year. Labs, protocol, 50 scans a day.</p>
+          <p className="text-xs text-muted-foreground">Weekly reviews and guided food challenges. ${PRICES.month}/month or ${PRICES.year}/year.</p>
         </div>
         <button onClick={() => setOpen(true)} className="text-xs font-semibold text-primary-foreground bg-primary px-3 py-1.5 rounded-full">
           Upgrade

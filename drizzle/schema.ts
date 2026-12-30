@@ -491,3 +491,21 @@ export const inviteCodes = mysqlTable("invite_codes", {
   label: varchar("label", { length: 120 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+export const launchCampaign = mysqlTable("launch_campaign", {
+  id: int("id").primaryKey(),
+  claimed: int("claimed").notNull().default(0),
+  startedAt: bigint("startedAt", { mode: "number" }).notNull(),
+});
+
+export const checkoutOrders = mysqlTable("checkout_orders", {
+  id: varchar("id", {length:36}).primaryKey(),
+  userId: int("userId"),
+  offer: varchar("offer",{length:16}).notNull(),
+  partner: varchar("partner",{length:64}),
+  agreement: text("agreement").notNull(),
+  consentAt: bigint("consentAt",{mode:"number"}).notNull(),
+  sessionId: varchar("sessionId",{length:255}).unique(),
+  status: varchar("status",{length:16}).notNull(),
+  subscriptionId: varchar("subscriptionId",{length:128}),
+});

@@ -1,3 +1,4 @@
+import {safeNext} from '@shared/googleAuth';
 import { useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -65,7 +66,9 @@ function isReturning(): boolean {
 
 export default function EmailAuth() {
   const dark = useTheme().theme === 'dark';
-  const returning = useState(() => new URLSearchParams(window.location.search).get('mode') === 'login' || isReturning())[0];
+  const params=new URLSearchParams(window.location.search);
+  const embedded=/Instagram|FBAN|FBAV|; wv\)|TikTok/i.test(navigator.userAgent);
+  const returning = params.get('mode')!=='signup' && (params.get('mode')==='login'||params.get('error')==='google_other_method'||isReturning());
   const [mode, setMode] = useState<'login' | 'signup'>(returning ? 'login' : 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -100,16 +103,10 @@ export default function EmailAuth() {
       await utils.auth.me.cancel();
       await utils.auth.me.fetch(undefined, { staleTime: 0, retry: false });
       const next = new URLSearchParams(window.location.search).get('next');
-      setLocation(next || '/');
+      setLocation(safeNext(next));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Auth failed');
     }
-  };
-
-  const goToForm = (m: 'login' | 'signup') => {
-    setMode(m);
-    setError('');
-    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const form = (
@@ -121,10 +118,12 @@ export default function EmailAuth() {
         {mode === 'login' ? 'Sign in to keep logging' : 'Free to start · No card required'}
       </p>
 
-      {providers.data?.google && (
+      {error && params.has("error") && <div role="alert" className="mb-4 rounded-lg p-3 bg-muted text-sm">{error} You can also use the email form below.</div>}
+      {embedded && providers.data?.google && <p className="mb-4 text-sm">For Google sign-in, open this page in Safari or Chrome. You can use email here.</p>}
+      {providers.data?.google && !embedded && (
         <>
           <a href={googleHref} onClick={() => { if (mode === 'signup') track('signup_start', { method: 'google' }); }} className="flex items-center justify-center gap-2.5 w-full rounded-md border border-border bg-card py-2.5 text-sm font-medium text-foreground hover:bg-muted/40">
-            <GoogleG /> Continue with Google
+            <GoogleG /> {mode==="signup"?"Sign up with Google":"Sign in with Google"}
           </a>
           <div className="flex items-center gap-3 my-5">
             <div className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">or use email</span><div className="h-px flex-1 bg-border" />
@@ -135,11 +134,10 @@ export default function EmailAuth() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === 'signup' && (
           <Input
-            placeholder="Full name"
+            placeholder="Name (optional)"
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoComplete="name"
-            required
           />
         )}
         <Input
@@ -193,7 +191,7 @@ export default function EmailAuth() {
           </div>
         )}
 
-        {error && <p className="text-red-500 text-sm">{error}</p>}
+        {error && !params.has("error") && <p className="text-red-500 text-sm">{error}</p>}
 
         <Button
           type="submit"
@@ -257,29 +255,10 @@ export default function EmailAuth() {
           <p className="mt-3 text-muted-foreground">
             Log your meals and symptoms, and find the foods that don't agree with you.
           </p>
-          {!returning && (
-            <div className="mt-5 flex flex-col gap-2">
-              <Button className="w-full bg-primary hover:bg-primary/90" onClick={() => goToForm('signup')}>
-                Create free account
-              </Button>
-              <button onClick={() => goToForm('login')} className="text-sm text-primary font-medium hover:underline">
-                I already have an account
-              </button>
-            </div>
-          )}
         </header>
 
-        {returning ? (
-          <>
-            {form}
-            {pitch}
-          </>
-        ) : (
-          <>
-            {pitch}
-            {form}
-          </>
-        )}
+        {form}
+        {pitch}
 
         <footer className="text-center text-xs text-muted-foreground pb-4 space-y-1">
           <p>Triggerplate is a personal log and pattern finder. It does not diagnose or treat anything and is not medical advice.</p>

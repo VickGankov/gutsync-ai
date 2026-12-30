@@ -15,6 +15,7 @@ const sections: LegalSection[] = [
   ]},
   { title: "Meal photos and blood work", body: [
     "Photos are uploaded only when you choose to scan or save them. They are sent to our AI provider so foods can be identified and are stored so your meal history stays available.",
+    "When you request an AI explanation of a food pattern, we send our AI provider the food names, symptom type and summary counts for that comparison. Opening a weekly review does not by itself request an AI explanation.",
     "When you import a lab report, the photo or the text of the PDF is sent to our AI provider so values can be read. We do not keep the file itself. Only the results you review and confirm are saved to your account. You can delete any result in the app.",
   ]},
   { title: "Reminders", body: [
@@ -27,7 +28,7 @@ const sections: LegalSection[] = [
     "Paid plans are processed by Stripe. Stripe collects and holds your card details; we do not store full card numbers and only receive your plan status and a customer reference.",
   ]},
   { title: "Who we share data with", body: [
-    "We share data only with service providers that help us run Triggerplate, and only as needed: Render (hosting), TiDB Cloud (database), Cloudflare (photo storage), Google (AI analysis and, if you choose it, sign-in), Resend (email delivery), Stripe (payments), and Umami (cookieless site analytics, which never receives your health data). They process it on our behalf to provide those services.",
+    "We share data only with service providers that help us run Triggerplate, and only as needed: Render (hosting), TiDB Cloud (database), Cloudflare (photo storage), Google (AI analysis and, if you choose it, sign-in), Resend (password resets and billing confirmations when enabled), MailerLite (only your email address if you separately subscribe to updates), Stripe (payments), and Umami (cookieless site analytics, which never receives your health data). They process it on our behalf to provide those services.",
     "We may disclose information if the law requires it or to protect people's safety or the service. If the business changes hands, your data may transfer to the new owner, who must honor this policy.",
   ]},
   { title: "Retention and deletion", body: [

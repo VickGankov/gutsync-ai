@@ -27,7 +27,7 @@ export default function FounderCard() {
         <Crown className="w-5 h-5 text-amber-500 shrink-0" />
         <div>
           <p className="text-sm font-semibold">Founding member</p>
-          <p className="text-xs text-muted-foreground">All features unlocked · {SCAN_LIMITS.founder} scans a day. Thank you for testing early.</p>
+          <p className="text-xs text-muted-foreground">All features unlocked · {status.data.dailyLimit ?? SCAN_LIMITS.founder} scans a day. Thank you for testing early.</p>
         </div>
       </div>
     );
