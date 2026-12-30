@@ -1,3 +1,5 @@
+import { PRICES, SCAN_LIMITS } from "@shared/plans";
+import { getLaunchAvailability } from "../offers";
 import { ENV } from "../_core/env";
 import { firstVisit, firstVisitStyle } from "./firstVisit";
 import type { Express, Request, Response, NextFunction } from "express";
@@ -18,10 +20,10 @@ function hasSession(req: Request): boolean {
 // window.tpInvite lets the analytics tracker count the invite link once it loads (server/seo/analytics.ts).
 const INVITE_SCRIPT = `<script>try{var u=new URL(location.href),c=(u.searchParams.get("invite")||"").trim();if(c){localStorage.setItem("tp_invite",c.slice(0,64));window.tpInvite=c.slice(0,64);u.searchParams.delete("invite");history.replaceState(null,"",u.pathname+(u.search||"")+u.hash)}}catch(e){}</script>`;
 
-export function landingPage(): string {
+export function landingPage(available: Awaited<ReturnType<typeof getLaunchAvailability>> = null): string {
   const body = `
 <main>
-${firstVisit(ENV.paywallEnabled)}
+${firstVisit(ENV.paywallEnabled, available)}
 
 <section class="wide">
 <h2>From meal to pattern</h2>
@@ -45,23 +47,24 @@ ${firstVisit(ENV.paywallEnabled)}
 </div>
 </section>
 
+<section class="wrap"><h2>Which foods do you miss most?</h2><p><a href="/quiz">Rank six foods</a> to make a reintroduction list to discuss with your dietitian. Your answers stay on this screen.</p></section>
 <section class="wrap" id="privacy">
 <h2>Your health data stays yours</h2>
 <p>What you log about your body and your protocol is sensitive. Here is exactly how Triggerplate treats it:</p>
 <ul>
 <li><b>Never sold, never used for ads.</b> No advertising trackers, and no sharing with third parties for their own purposes.</li>
-<li><b>Doses stay out of the AI.</b> Your dose log, schedules, injection sites and notes are never sent to the AI service. Only the meal photos, typed meals and lab reports you choose to scan are, so they can be read.</li>
+<li><b>Doses stay out of the AI.</b> Your dose log, schedules, injection sites and notes are never sent to the AI service. Scans use the items you submit. Optional AI pattern explanations use food names, a symptom type and summary statistics.</li>
 <li><b>Nothing on your lock screen.</b> Reminders never name anything you take.</li>
 <li><b>You are in control.</b> Export everything, wipe just your dose log, or delete your whole account from inside the app.</li>
 </ul>
-<p class="note">Read the full <a href="/health-data-privacy">consumer health data policy</a> and <a href="/privacy">privacy policy</a>, including the hosting and database providers that store your data.</p>
+<p class="note">Read the full <a href="/health-data-privacy">Consumer Health Data Privacy Policy</a> and <a href="/privacy">privacy policy</a>, including the hosting and database providers that store your data.</p>
 </section>
 
 <section class="wide">
 ${ENV.paywallEnabled ? "<h2>Pricing</h2>" : "<h2>Pricing after beta</h2><p>Premium features are open during beta. Daily scan limits still apply. These are the planned prices.</p>"}
 <div class="cards">
-<div class="card"><h3>Free</h3><p class="price">$0</p><p>Meal and symptom logging, trigger spotting, 5 scans a day.</p></div>
-<div class="card"><h3>Premium</h3><p class="price">$9.99<span class="note"> / month</span></p><p>or $99 / year. 50 scans a day, the doctor report, lab results and the reintroduction protocol.</p><p class="note">Cancel any time. 7-day refund on your first payment.</p></div>
+<div class="card"><h3>Free</h3><p class="price">$0</p><p>Unlimited manual logging, food comparisons, a weekly snapshot and ${SCAN_LIMITS.free} AI scans a day.</p></div>
+<div class="card"><h3>Premium</h3><p class="price">$${PRICES.month}<span class="note"> / month</span></p><p>or $${PRICES.year} / year. Compare weeks, run guided food challenges and share a PDF with your doctor. Includes lab tracking and ${SCAN_LIMITS.premium} AI scans a day.</p><p class="note">Cancel any time. <a href="/refunds">30-day money-back guarantee on your first payment</a>.</p></div>
 </div>
 </section>
 
@@ -94,8 +97,8 @@ ${ENV.paywallEnabled ? "<h2>Pricing</h2>" : "<h2>Pricing after beta</h2><p>Premi
         offers: [
           { "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free" },
           ...(ENV.paywallEnabled ? [
-            { "@type": "Offer", price: "9.99", priceCurrency: "USD", name: "Premium monthly" },
-            { "@type": "Offer", price: "99", priceCurrency: "USD", name: "Premium annual" },
+            { "@type": "Offer", price: String(PRICES.month), priceCurrency: "USD", name: "Premium monthly" },
+            { "@type": "Offer", price: String(PRICES.year), priceCurrency: "USD", name: "Premium annual" },
           ] : []),
         ],
       },
@@ -209,11 +212,13 @@ export function robotsTxt(): string {
 
 export function registerSeoRoutes(app: Express) {
   // Logged-out visitors get the public landing page. Signed-in users (session cookie) get the app.
-  app.get("/", (req: Request, res: Response, next: NextFunction) => {
+  app.get("/", async (req: Request, res: Response, next: NextFunction) => {
     if (hasSession(req)) return next();
     // The same URL serves the landing page or the app depending on the cookie, so it must not be cached
     // as one or the other: a cached landing page is what a person saw after signing in with Google.
-    res.status(200).type("html").set({ "Cache-Control": "no-cache", Vary: "Cookie" }).send(landingPage());
+    // Never advertise an unverified number of spots.
+    const available = await getLaunchAvailability().catch(() => null);
+    res.status(200).type("html").set({ "Cache-Control": "no-store", Vary: "Cookie" }).send(landingPage(available));
   });
   app.get("/blog", (_req, res) => send(res, blogIndexPage()));
   app.get("/blog/:slug", (req, res) => {

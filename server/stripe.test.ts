@@ -7,7 +7,7 @@ vi.mock("./db", () => ({
 }));
 
 import * as db from "./db";
-import { premiumWindow, applyStripeSubscription } from "./stripe";
+import { premiumWindow, applyStripeSubscription, checkoutItem } from "./stripe";
 
 const sub = (over: any = {}) => ({
   id: "sub_1", status: "active", customer: "cus_1", metadata: { userId: "7" },
@@ -37,7 +37,7 @@ describe("applyStripeSubscription", () => {
   });
   it("drops back to free when the subscription ends", async () => {
     await applyStripeSubscription(sub({ status: "canceled" }));
-    expect(db.cancelSubscription).toHaveBeenCalledWith(7);
+    expect(db.cancelSubscription).toHaveBeenCalledWith(7, "sub_1");
     expect(db.upsertSubscription).not.toHaveBeenCalled();
   });
   it("finds the user by Stripe customer when metadata is missing", async () => {
@@ -58,5 +58,21 @@ describe("premiumWindow cancel flag", () => {
     expect(premiumWindow({ status: "active", cancel_at: 1_900_000_000, current_period_end: 1 }).cancelling).toBe(true);
     expect(premiumWindow({ status: "active", cancel_at_period_end: false, cancel_at: null, current_period_end: 1 }).cancelling).toBe(false);
     expect(premiumWindow({ status: "canceled", cancel_at_period_end: true }).cancelling).toBe(false);
+  });
+});
+
+describe("new subscription prices", () => {
+  const old = { id: "price_old", active: true, product: "prod_app", unit_amount: 1000, currency: "usd", billing_scheme: "per_unit", tax_behavior: "exclusive",
+    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" } } as any;
+  it("uses the original product with the new USD monthly or yearly amount", () => {
+    for (const interval of ["month","year"] as const) {
+      const item=checkoutItem(interval,{...old,recurring:{...old.recurring,interval}});
+      expect(item).toEqual({quantity:1,price_data:{product:"prod_app",unit_amount:interval === "month" ? 999 : 9900,currency:"usd",tax_behavior:"exclusive",recurring:{interval}}});
+    }
+  });
+  it("reuses a matching price and refuses a misconfigured interval or currency", () => {
+    expect(checkoutItem("month",{...old,unit_amount:999})).toEqual({quantity:1,price:old.id});
+    expect(()=>checkoutItem("year",old)).toThrow();
+    expect(()=>checkoutItem("month",{...old,currency:"eur"})).toThrow();
   });
 });

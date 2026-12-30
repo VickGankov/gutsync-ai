@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2";
 import { mysqlOptionsFromUrl } from "../shared/dbConnection.mjs";
 import {
-  InsertUser, users, inviteCodes,
+  InsertUser, users, inviteCodes, launchCampaign, checkoutOrders,
   InsertMeal, meals, type MealFood,
   InsertSymptom, symptoms,
   InsertCorrelation, correlations,
@@ -20,7 +20,7 @@ import {
   passwordResetTokens,
 } from "../drizzle/schema";
 import { avatarKeyFromUrl } from "./storage";
-import { resolvePlan, scanLimitFor, type Plan } from "@shared/plans";
+import { resolvePlan, memberLimit, type Plan } from "@shared/plans";
 import { localDateKey } from "./fitness";
 import type { ReintroCheckIn, ReintroOutcome } from "@shared/reintro";
 import { ENV } from './_core/env';
@@ -187,6 +187,13 @@ export async function getSymptomsByUser(userId: number, limit = 20) {
   return db.select().from(symptoms).where(eq(symptoms.userId, userId)).orderBy(desc(symptoms.loggedAt)).limit(limit);
 }
 
+export async function getWeekChecks(userId: number, from: number, to: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.select({ id: symptoms.id, type: symptoms.type, severity: symptoms.severity, loggedAt: symptoms.loggedAt })
+    .from(symptoms).where(and(eq(symptoms.userId, userId), gte(symptoms.loggedAt, from), lte(symptoms.loggedAt, to)));
+}
+
 export async function updateSymptomFields(userId: number, id: number, fields: { severity?: number; loggedAt?: number }) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
@@ -226,28 +233,31 @@ export async function getSubscription(userId: number) {
 
 /** Returns true if the user has an active premium subscription. */
 export async function isPremium(userId: number): Promise<boolean> {
-  if (ENV.unlimitedEmails) {
-    const user = await getUserById(userId);
-    if (isEmailInList(user?.email, ENV.unlimitedEmails)) return true;
-  }
-  const sub = await getSubscription(userId);
-  if (!sub || sub.tier !== 'premium') return false;
-  if (sub.expiresAt && sub.expiresAt < Date.now()) return false;
-  return true;
+  return (await getEntitlement(userId)).plan === "premium";
 }
 
-export interface Entitlement { plan: Plan; unlimited: boolean; dailyLimit: number | null; founderAt: number | null; testerAt: number | null }
+export interface Entitlement {
+  plan: Plan; unlimited: boolean; dailyLimit: number | null; founderAt: number | null; testerAt: number | null;
+}
 
-/** Works out a user's plan, their daily scan limit (null = unlimited) and when they became a founder. */
 export async function getEntitlement(userId: number): Promise<Entitlement> {
-  const user = await getUserById(userId);
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const [user, sub, [campaign]] = await Promise.all([
+    getUserById(userId), getSubscription(userId),
+    db.select({ since: launchCampaign.startedAt })
+      .from(launchCampaign)
+      .where(eq(launchCampaign.id, 1)),
+  ]);
+  const now = Date.now();
   const unlimited = !!(ENV.unlimitedEmails && isEmailInList(user?.email, ENV.unlimitedEmails));
-  const sub = await getSubscription(userId);
-  const paid = !!sub && sub.tier === 'premium' && !(sub.expiresAt && sub.expiresAt < Date.now());
+  const paid = sub?.tier === "premium" && (sub.expiresAt == null || sub.expiresAt > now);
   const founderAt = user?.founderAt ?? null;
   const testerAt = user?.testerAt ?? null;
   const plan = resolvePlan({ premium: paid || unlimited, founder: founderAt != null, tester: testerAt != null });
-  return { plan, unlimited, dailyLimit: unlimited ? null : scanLimitFor(plan), founderAt, testerAt };
+  const since = campaign?.since ?? 0;
+  const limit = memberLimit(plan, paid && (sub.activatedAt ?? sub.createdAt.getTime()) < since, founderAt != null && founderAt < since);
+  return { plan, unlimited, dailyLimit: unlimited ? null : limit, founderAt, testerAt };
 }
 
 export async function countFounders(): Promise<number> {
@@ -281,26 +291,35 @@ export async function redeemInviteCode(userId: number, typed: string): Promise<I
   if (!db) throw new Error('Database not available');
   const code = typed.trim().toLowerCase();
   if (!code) return { status: "invalid" };
-  const [row] = await db.select().from(inviteCodes).where(sql`lower(${inviteCodes.code}) = ${code}`).limit(1);
-  if (!row || (row.plan !== "founder" && row.plan !== "tester")) return { status: "invalid" };
-  const plan = row.plan as "founder" | "tester";
-  const now = Date.now();
-  if (row.expiresAt != null && row.expiresAt <= now) return { status: "expired" };
+  return db.transaction<InviteResult>(async tx => {
+    const [row] = await tx.select().from(inviteCodes).where(sql`lower(${inviteCodes.code}) = ${code}`).limit(1);
+    if (!row || (row.plan !== "founder" && row.plan !== "tester")) return { status: "invalid" };
+    const plan = row.plan as "founder" | "tester";
+    const now = Date.now();
+    if (row.expiresAt != null && row.expiresAt <= now) return { status: "expired" };
 
-  const [u] = await db.select({ founderAt: users.founderAt, testerAt: users.testerAt }).from(users).where(eq(users.id, userId)).limit(1);
-  if (u?.founderAt != null) return { status: "already", plan: "founder" };
-  if (plan === "tester" && u?.testerAt != null) return { status: "already", plan: "tester" };
+    const [u] = await tx.select({ founderAt: users.founderAt, testerAt: users.testerAt }).from(users).where(eq(users.id, userId)).for("update");
+    if (!u) return { status:"invalid" };
+    if (u?.founderAt != null) return { status: "already", plan: "founder" };
+    if (plan === "tester" && u?.testerAt != null) return { status: "already", plan: "tester" };
 
-  const claimed: any = await db.update(inviteCodes).set({ redeemed: sql`${inviteCodes.redeemed} + 1` }).where(and(
-    eq(inviteCodes.id, row.id),
-    sql`${inviteCodes.redeemed} < ${inviteCodes.cap}`,
-    or(isNull(inviteCodes.expiresAt), sql`${inviteCodes.expiresAt} > ${now}`),
-  ));
-  const affected = Number((claimed?.[0] ?? claimed)?.affectedRows ?? 0);
-  if (affected < 1) return { status: "full" };
+    if (row.label?.startsWith("feedback-v1-")) {
+      if (process.env.ENABLE_OFFERS !== "true") return {status:"invalid"};
+      const [sub] = await tx.select({tier:subscriptions.tier}).from(subscriptions).where(eq(subscriptions.userId,userId)).for("update");
+      const [held] = await tx.select({id:checkoutOrders.id}).from(checkoutOrders).where(and(eq(checkoutOrders.userId,userId),eq(checkoutOrders.status,"held"))).for("update");
+      if (held || sub?.tier === "premium") return {status:"invalid"};
+    }
+    const claimed: any = await tx.update(inviteCodes).set({ redeemed: sql`${inviteCodes.redeemed} + 1` }).where(and(
+      eq(inviteCodes.id, row.id),
+      sql`${inviteCodes.redeemed} < ${inviteCodes.cap}`,
+      or(isNull(inviteCodes.expiresAt), sql`${inviteCodes.expiresAt} > ${now}`),
+    ));
+    const affected = Number((claimed?.[0] ?? claimed)?.affectedRows ?? 0);
+    if (affected < 1) return { status: "full" };
 
-  await db.update(users).set(plan === "founder" ? { founderAt: now } : { testerAt: now }).where(eq(users.id, userId));
-  return { status: "ok", plan };
+    await tx.update(users).set(plan === "founder" ? { founderAt: now } : { testerAt: now }).where(eq(users.id, userId));
+    return { status: "ok", plan };
+  });
 }
 
 /** Upsert subscription record (called from the Stripe webhook). */
@@ -325,12 +344,12 @@ export async function upsertSubscription(data: InsertSubscription) {
 }
 
 /** Downgrade a user back to free tier (on cancellation/expiry). */
-export async function cancelSubscription(userId: number) {
+export async function cancelSubscription(userId: number, subId?: string) {
   const db = await getDb();
-  if (!db) throw new Error('Database not available');
+  if (!db) throw new Error("Database unavailable");
   await db.update(subscriptions)
     .set({ tier: 'free', expiresAt: null, cancelAtPeriodEnd: false })
-    .where(eq(subscriptions.userId, userId));
+    .where(and(eq(subscriptions.userId, userId), subId ? eq(subscriptions.stripeSubscriptionId, subId) : undefined));
 }
 
 // ─── Scan Usage Queries ───
@@ -843,6 +862,7 @@ export async function exportUserData(userId: number) {
   ]);
   return {
     exportedAt: new Date().toISOString(),
+    checkouts: await mine(checkoutOrders),
     account: account ?? null,
     meals: mealRows, symptoms: symptomRows, fitnessProfile: fitness,
     weightLogs: weights, waistLogs: waists, intakeLogs: intake, liftLogs: lifts,
@@ -888,6 +908,7 @@ export async function deleteUserAccount(userId: number): Promise<string[]> {
   const avatarKey = avatarKeyFromUrl(u?.avatarUrl, userId);
   if (avatarKey) keys.push(avatarKey);
   await db.transaction(async tx => {
+    await tx.update(checkoutOrders).set({userId:null, sessionId:null, subscriptionId:null, partner:null}).where(eq(checkoutOrders.userId,userId));
     const owned = [
       meals, symptoms, correlations, subscriptions, scanUsage, scanEvents, passwordResetTokens, reintroChallenges, fitnessProfile,
       weightLogs, waistLogs, supplements, supplementLogs, intakeLogs, liftLogs, triggerExplanations, doseLogs,

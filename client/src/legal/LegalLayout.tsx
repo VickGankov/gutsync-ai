@@ -1,6 +1,6 @@
 // Shared layout for the legal pages (terms, privacy, refunds, disclaimer, health data policy).
 
-export const LEGAL_UPDATED = "October 21, 2026";
+export const LEGAL_UPDATED = "December 30, 2026";
 export const SUPPORT_EMAIL = "support@triggerplate.com";
 
 export interface LegalSection { title: string; body: string[] }
@@ -8,7 +8,7 @@ export interface LegalSection { title: string; body: string[] }
 const LINKS: { href: string; label: string }[] = [
   { href: "/terms", label: "Terms of Service" },
   { href: "/privacy", label: "Privacy Policy" },
-  { href: "/health-data-privacy", label: "Consumer Health Data Policy" },
+  { href: "/health-data-privacy", label: "Consumer Health Data Privacy Policy" },
   { href: "/refunds", label: "Refunds & Cancellation" },
   { href: "/disclaimer", label: "Medical Disclaimer" },
 ];

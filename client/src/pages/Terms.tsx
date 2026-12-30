@@ -18,13 +18,16 @@ const sections: LegalSection[] = [
   ]},
   { title: "5. Plans", body: [
     "Free: a free plan with core logging and a daily limit on AI scans. We may adjust free-plan limits as the service develops, and we will give notice before any material reduction.",
-    "Founding member: a limited group of early testers who redeemed an invite code get all features and a higher daily scan limit for as long as Triggerplate offers those features and their account is in good standing. Founding access has no cash value, cannot be transferred, and may be ended if it is abused or if the account is unused for 12 months.",
+    "Founding member: a limited group of early testers who redeemed an invite code get all features and a higher daily scan limit for as long as Triggerplate offers those features and their account is in good standing. Founding access has no cash value, cannot be transferred, and may be ended if it is abused.",
+    "For a feedback invitation we ask for structured feedback and permission to quote your approved words. Any opinion is welcome. We disclose complimentary access with each testimonial and never require a positive review.",
     "Premium: a paid plan that adds lab results, the reintroduction protocol, and a higher daily scan limit. Features and limits for each plan are described in the app and may change; if we change a paid plan in a way that materially reduces what you pay for, we will tell you first.",
   ]},
   { title: "6. Paid plans, billing, and cancellation", body: [
-    "Premium is a subscription that renews automatically each billing period (currently monthly) until you cancel. The price and period shown at checkout apply to your purchase. Payments are processed by Stripe; we do not store full card numbers. Prices exclude any taxes that apply.",
+    "Premium is a subscription that renews automatically each billing period (monthly or yearly) until you cancel. The price and period shown at checkout apply to your purchase. Payments are processed by Stripe; we do not store full card numbers. Prices exclude any taxes that apply.",
     "You can cancel at any time from your account's billing page. Cancellation stops the next renewal, and you keep Premium until the end of the period you already paid for. If we raise the price, we will notify you at least 30 days before it takes effect, and you can cancel before then.",
-    "See Refunds & Cancellation for how refunds work.",
+    "Where offered, Founding Annual is limited to 50 trial starts. A card is required. After 14 free days Stripe charges $59 plus applicable taxes and renews yearly at that rate for the life of the uninterrupted subscription. Cancelling before the trial ends prevents the first charge. Once access ends, the rate cannot be reclaimed. A checkout temporarily reserves a spot.",
+    "Partner codes apply only to the first year of a new standard annual subscription. The first year costs $79.20, then $99 annually, plus applicable taxes. Offers cannot be combined.",
+    "Cancel in Profile → Plan & billing → Cancel subscription. The 30-day money-back guarantee starts with the first charge. See Refunds & Cancellation for instructions.",
   ]},
   { title: "7. Acceptable use", body: [
     "Do not misuse Triggerplate: no attempting to break or overload it, scrape it, reverse-engineer it, bypass scan limits or paywalls, share a paid account, or use it to harm others or break the law. We may limit or suspend accounts that do.",

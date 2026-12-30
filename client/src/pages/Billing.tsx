@@ -6,6 +6,7 @@ import { Link } from "wouter";
 import { ArrowLeft, CalendarClock, CreditCard, ScanLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import SubscriptionDetails from "@/components/SubscriptionDetails";
 import Paywall from "@/components/Paywall";
 import { trpc } from "@/lib/trpc";
 import { PRICES, SCAN_LIMITS } from "@shared/plans";
@@ -34,6 +35,8 @@ export default function Billing() {
     onError: e => toast.error(e.message),
   });
   const d = status.data;
+  const offers = trpc.subscription.offers.useQuery(undefined,{enabled:d?.plan==="free"&&d.billingEnabled});
+  const discard = trpc.subscription.abandon.useMutation({onSuccess:()=>{void offers.refetch()},onError:e=>toast.error(e.message)});
 
   return (
     <div className="px-4 pt-6 pb-28 max-w-lg mx-auto">
@@ -51,34 +54,22 @@ export default function Billing() {
             <h2 className="text-sm font-semibold">Your plan</h2>
           </div>
           <p className="font-display text-3xl leading-none">{PLAN_LABEL[d.plan]}</p>
-
-          {d.plan === "premium" && d.platform === "web" && (
-            <>
-              <p className="text-sm mt-2">
-                {d.billingInterval === "year" ? `$${PRICES.year} a year` : d.billingInterval === "month" ? `$${PRICES.month} a month` : "Billed through Stripe"}
-              </p>
-              {d.expiresAt && (
-                <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5">
-                  <CalendarClock className="w-4 h-4 shrink-0" />
-                  {d.cancelAtPeriodEnd ? <>Cancelled. You keep Premium until <b className="text-foreground">{dateLong(d.expiresAt)}</b>, then it moves to Free.</> : <>Renews on <b className="text-foreground">{dateLong(d.expiresAt)}</b>. Cancel any time before then.</>}
-                </p>
-              )}
-              {d.activatedAt && <p className="text-[11px] text-muted-foreground mt-1">Premium since {dateLong(d.activatedAt)}</p>}
-            </>
-          )}
-          {d.plan === "premium" && d.platform !== "web" && <p className="text-sm text-muted-foreground mt-2">Billed through your app store. Manage it there.</p>}
+          {d.platform === "web" && d.tier==="premium" && <SubscriptionDetails />}
+          {d.plan === "premium" && !d.platform && <p>Complimentary access · $0 · No renewal</p>}
+          {d.plan === "premium" && (d.platform==="ios"||d.platform==="android") && <p>Managed by {d.platform==="ios"?"Apple":"Google Play"}. {d.expiresAt&& (d.cancelAtPeriodEnd?"Ends ":"Current period ends ")+dateLong(d.expiresAt)}. Check the store for your rate and renewal.</p>}
           {(d.plan === "founder" || d.plan === "tester") && <p className="text-sm text-muted-foreground mt-2">Granted with an invite code. There is nothing to pay.</p>}
-          {d.plan === "free" && <p className="text-sm text-muted-foreground mt-2">Free, no card on file.</p>}
+          {d.plan === "free" && <p className="text-sm text-muted-foreground mt-2">Free · $0 · No automatic renewal.</p>}
 
-          <div className="flex gap-2 mt-4">
+          {offers.data?.held && <Button variant="outline" disabled={discard.isPending} onClick={()=>discard.mutate()}>Close unfinished checkout</Button>}
+          <div className="flex flex-wrap gap-2 mt-4">
             {d.canManageBilling && (
               <Button size="sm" variant="outline" onClick={() => portal.mutate()} disabled={portal.isPending}>
                 <CreditCard className="w-4 h-4" />Manage billing
               </Button>
             )}
-            {d.plan === "free" && d.billingEnabled && <Button size="sm" onClick={() => setOpen(true)}>Upgrade · from ${PRICES.month}/mo</Button>}
+            {d.plan === "free" && d.billingEnabled && !offers.data?.held && <Button size="sm" onClick={() => setOpen(true)}>{offers.data?.remaining ? "Review founding trial" : "Review plans"}</Button>}
           </div>
-          {d.canManageBilling && <p className="text-[11px] text-muted-foreground mt-2">Billing is handled by Stripe: update your card, download receipts or cancel there.</p>}
+          {d.canManageBilling && <p className="text-[11px] text-muted-foreground mt-2">Manage your payment method and receipts with Stripe.</p>}
         </section>
 
         {/* Scan counter */}
@@ -146,6 +137,7 @@ export default function Billing() {
             <tbody className="divide-y divide-border/50">
               <tr><td className="py-1.5 pr-2 align-top">Scans a day</td><td className="pr-3">{SCAN_LIMITS.free}</td><td className="pr-3">{SCAN_LIMITS.premium}</td></tr>
               <tr><td className="py-1.5 pr-2 align-top">Meal and symptom log, trigger finder</td><td className="pr-3">Yes</td><td className="pr-3">Yes</td></tr>
+              <tr><td className="py-1.5 pr-2 align-top">Weekly review</td><td className="pr-3">{d.paywallEnabled ? "Snapshot" : "Full"}</td><td className="pr-3">Full comparison</td></tr>
               <tr><td className="py-1.5 pr-2 align-top">Doctor report (PDF)</td><td className="pr-3">{d.paywallEnabled ? "No" : "Yes"}</td><td className="pr-3">Yes</td></tr>
               <tr><td className="py-1.5 pr-2 align-top">3-day reintroduction tests</td><td className="pr-3">{d.paywallEnabled ? "First one free" : "Yes"}</td><td className="pr-3">Yes</td></tr>
               <tr><td className="py-1.5 pr-2 align-top">Lab results</td><td className="pr-3">{d.paywallEnabled ? "No" : "Yes"}</td><td className="pr-3">Yes</td></tr>
